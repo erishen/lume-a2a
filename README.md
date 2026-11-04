@@ -565,6 +565,15 @@ CPU.
   real `spawn`/`exec`/`shell` lives on the executor side. The old host-level poller
   (`a2a_worker.py`) is now marked legacy: it only advanced the long-removed
   `batch.process`, scans 0 tasks by default, and is not wired into the default flow.
+- **`task.delegate` data flow (compliance note)**: after `working`, the task only carries
+  the executor name + `job_id` + a generic error (no credentials or host paths are echoed;
+  a 401 just says "SIDECAR_TOKEN not read"). The thing to watch is the terminal state:
+  when `observe_delegate` lands `completed`, **`answer` is the executor's output** — if the
+  delegated job ever reads host data (sidecar tools that can run dev-stats / read
+  wordpress-tools, etc.), that `answer` may carry sensitive content, get persisted by a2a,
+  and be read back by a `/a2a` client. So **judge the sensitivity of the job itself before
+  delegating**: using a2a as a query/forwarding face is fine, but don't casually delegate
+  "read a real host file / credential" work, or it becomes an outbound channel for host data.
 - **The console's `/api/*` has no auth**: read-only + no credentials, provided it's bound
   to `127.0.0.1` only.
 

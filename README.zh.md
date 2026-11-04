@@ -493,6 +493,14 @@ submitted ──▶ working ──▶ completed
   a2a 仍是任务态唯一写者，真正的 `spawn`/`exec`/`shell` 留在 executor 侧。
   旧的宿主级 poller（`a2a_worker.py`）已标 legacy：它只推早已移除的 `batch.process`，
   现默认扫到 0 个任务，不接默认流程。
+- **`task.delegate` 的数据流向（合规口径）**：`working` 后任务里只回传
+  executor 名 + `job_id` + 泛化错误（不回显任何凭据/宿主路径，401 只提示
+  "未读到 SIDECAR_TOKEN"）。真正要留意的是终态：`observe_delegate` 落
+  `completed` 时，**`answer` 是 executor 的执行输出**——如果哪天 delegate 的活
+  会读宿主数据（sidecar 里能跑 dev-stats / 读 wordpress-tools 等工具），那个
+  `answer` 就可能携带敏感内容，并被 a2a 落盘、被 `/a2a` 客户端读走。所以
+  **委托前要对「被委托的活本身」做脱敏判断**：把 a2a 当查询/转发面没问题，
+  但别把"读宿主真实文件/凭据"这类活随手 delegate，否则它就成了宿主数据外发的通道。
 - **控制台的 `/api/*` 不鉴权**：只读 + 不含凭据，前提是只绑 `127.0.0.1`。
 
 ## 安全模型
