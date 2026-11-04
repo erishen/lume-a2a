@@ -156,7 +156,7 @@ def load_industry_map() -> list[dict]:
 
 # ── LLM ─────────────────────────────────────────────────────────────
 class LLM:
-    def __init__(self, env: dict, provider: str = "deepseek"):
+    def __init__(self, env: dict, provider: str = "deepseek", timeout: int = 120):
         if provider == "free":
             self.key = env.get("FREE_KEY", "")
             self.base = (env.get("FREE_BASE_URL") or "").rstrip("/")
@@ -169,6 +169,7 @@ class LLM:
             raise RuntimeError(f"缺少 {provider} 的 API key / model")
         self.calls = 0
         self.tokens = 0
+        self.timeout = timeout
 
     def chat(self, system: str, user: str, max_tokens: int = 700) -> str:
         body = {
@@ -184,7 +185,7 @@ class LLM:
             self.base + "/chat/completions", data=json.dumps(body).encode(),
             headers={"Content-Type": "application/json",
                      "Authorization": f"Bearer {self.key}"})
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
             d = json.loads(r.read())
         self.calls += 1
         self.tokens += int((d.get("usage") or {}).get("total_tokens", 0))
@@ -551,26 +552,36 @@ def main() -> int:
                     help="写快照给控制台读(默认 data/self/llm-negotiation.json)")
     ap.add_argument("--max-rounds", type=int, default=3)
     ap.add_argument("--provider", choices=["deepseek", "free"], default="deepseek")
+    ap.add_argument("--quick", action="store_true",
+                    help="日常验证快路径: 单轮 + 30s 短超时, 不写快照(避免半成品覆盖好结果)")
     args = ap.parse_args()
+
+    # --quick: 单轮协商, 用来快速验证"链路通不通", 不追求谈成。
+    # 一整场 3 轮要 30-60s/轮, 累计 180s+ 容易超 make 超时; 快路径只跑 1 轮。
+    # 单轮本身 30-60s, 故该轮给 90s 余量(仍远低于默认 120s 的多轮预算)。
+    max_rounds = 1 if args.quick else args.max_rounds
+    llm_timeout = 90 if args.quick else 120
 
     env = load_env()
     if not env.get("PEER_ROOT"):
         print("✗ 缺少 PEER_ROOT（lume-a2a/.env）", file=sys.stderr)
         return 2
     try:
-        llm = LLM(env, args.provider)
+        llm = LLM(env, args.provider, timeout=llm_timeout)
     except RuntimeError as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
 
     if not args.json:
-        print("▶ 两 agent 开始协商（事实分别来自 crm / scanner 两个 peer 节点）")
-    result = negotiate(env, llm, args.max_rounds, verbose=not args.json)
+        tag = "（--quick 单轮快验）" if args.quick else ""
+        print(f"▶ 两 agent 开始协商{tag}（事实分别来自 crm / scanner 两个 peer 节点）")
+    result = negotiate(env, llm, max_rounds, verbose=not args.json)
 
     # 写快照: 控制台的 /api/negotiate/llm 读它。
     # 加写时间戳, 让看的人知道这份结果是几点的 —— LLM 结论不像规则那么稳定,
     # 不知道生成时间的结论很容易被当成"当前状态"。
-    if result.get("ok"):
+    # --quick 是单轮快验, 谈没谈成都不算数, 不覆盖已有快照。
+    if result.get("ok") and not args.quick:
         result["generated_at"] = int(time.time())
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -579,6 +590,8 @@ def main() -> int:
                        encoding="utf-8")
         if not args.json:
             print(f"\n快照已写入: {out}")
+    elif args.quick and not args.json:
+        print(f"\n（--quick 快验, 未写快照: {args.out}）")
 
     if args.json:
         print(json.dumps(strip_codes(result), ensure_ascii=False, indent=2))

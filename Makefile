@@ -69,12 +69,17 @@ serve-b:
 verify: build
 	@bash scripts/verify.sh $(PORT_A) $(PORT_B)
 
+# 数据无界增长防护：agent-trace 只留 90 天、a2a-tasks 每节点留最新 50 个。
+# 跟 tsm-hub 的 usage_retention_days=90 同一套纪律（"该留的留、该清的清"）。
+prune:
+	@"$(BOX_PY)" scripts/prune_data.py
+
 stop:
 	@pkill -f "node.lume" 2>/dev/null || true
 	@pkill -f "esbuild src/ui/main.tsx" 2>/dev/null || true
 	@echo "已停(若端口仍被占用: lsof -ti tcp:$(PORT_A) | xargs kill)"
 
-.PHONY: default install build check dev serve-a serve-b verify stop docker-up docker-down docker-logs docker-verify worker worker-once fleet-verify open privacy seed ask
+.PHONY: default install build check dev serve-a serve-b verify stop docker-up docker-down docker-logs docker-verify worker worker-once fleet-verify open privacy seed ask prune
 
 # ── Docker ────────────────────────────────────────────────────────────
 # 两个服务共用同一个镜像(lume-a2a), 只靠 PEER_NAME 区分角色 —— 否则
@@ -137,8 +142,14 @@ seed:
 # 两个 agent 由 deepseek 扮演, 事实分别来自 crm / scanner 两个 peer 节点。
 # 一轮 5-20 秒, 整场约 30-60 秒; 结果写 data/self/llm-negotiation.json,
 # 控制台读快照(不现场跑模型, 否则会占满 lume 的 2 个 worker)。
+# QUICK=1 走日常验证快路径: 单轮 + 30s 短超时, 只验"链路通不通", 不写快照。
+#   make llm-negotiate            # 完整多轮协商
+#   make llm-negotiate QUICK=1    # 单轮快验
+#   make llm-negotiate MAX_ROUNDS=2  # 指定轮数
 llm-negotiate:
-	@"$(BOX_PY)" scripts/llm_negotiate.py
+	@QUICK=$$([ -n "$(QUICK)" ] && echo --quick); \
+	MAXR=$$([ -n "$(MAX_ROUNDS)" ] && echo "--max-rounds $(MAX_ROUNDS)"); \
+	"$(BOX_PY)" scripts/llm_negotiate.py $${QUICK} $${MAXR}
 
 # 跨项目数据一致性: crm 的 API / peer / 宿主文件必须是同一份库。
 # 这个问题出现过两次(主服务挂卷、peer 挂宿主), 每次表现都是

@@ -24,7 +24,14 @@
 - 网关 token/成本用量账本(`tsm.usage`)
 - 网关各 provider 健康与延迟(`tsm.model_health`)
 - 网关模型别名 → provider 路由表(`tsm.routes`)
+- CI/CD 项目总览与最近构建/部署状态(`cicd.overview`)
+- CI/CD 最近 pipeline run 的阶段/耗时(`cicd.recent_runs`)
+- CI/CD 最近部署记录(镜像版本/目标集群/探测结果)(`cicd.deployments`)
+- CI/CD 已采纳的 AI 故障诊断知识库(`cicd.knowledge`)
+- CI/CD 能力清单自描述(`cicd.capabilities`)
 
-这些数据来自 crm、scanner、tsm-hub 三个独立节点, 通过 A2A 协议调用。
-tsm-hub 是只读网关: 问"花了多少钱/哪家 provider 挂了"用它, 业务问题仍找 crm/scanner。
+这些数据来自 crm、scanner、tsm-hub、cicdkit 四个独立节点, 通过 A2A 协议调用。
+tsm-hub 是只读 LLM 网关: 问"花了多少钱/哪家 provider 挂了"用它。
+cicdkit 是只读 CI/CD 平台: 问"最近构建/部署/探测"用它, 不提供任何写操作。
+业务问题仍找 crm/scanner。
 数据里**没有客户明细**(人名/联系方式) —— 那是个人数据, 你拿不到也不该要。

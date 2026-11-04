@@ -62,3 +62,11 @@ scripts/agent_server.py
 
 # 已退役的 launchd 配置(服务不再需要, agent 由 lume 框架驱动)
 deploy/com.erishen.lume-a2a-agent.plist
+
+# 凭据备份与本地缓存不进 git
+.env*
+.go-cache/
+.data-cleanup-manifest.txt
+
+# 开发期一次性调试产物(SSE 流/渲染复现/乱码扫描等, 无复用价值)
+.go-tmp_*

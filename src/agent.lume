@@ -81,6 +81,37 @@ export func tsm_routes() {
   return fleet.invoke("tsm-hub", "tsm.routes", 20);
 }
 
+// ── cicdkit(CI/CD 发布管理能力节点)───────────────────────────────────
+// 5 个**无参**能力: 全是"问一句给一个清单/快照"。cicdkit 侧的
+// recent_runs/deployments 接受可选 {"limit":N}, 不传走默认 5 —— 模型不填
+// 参数=用默认, 不猜, 故 5 个全注册。有写操作的能力(触发构建/删项目/SSH)
+// cicdkit 侧根本没开放进 A2A 面, 这里无从调起。
+
+// cicd.overview: 项目总览(几个项目/最近构建部署状态)。回答"cicdkit 管着几个项目"。
+export func cicd_overview() {
+  return fleet.invoke("cicdkit", "cicd.overview", 20);
+}
+
+// cicd.recent_runs: 最近 N 条 pipeline run 的状态/阶段/耗时。回答"最近构建挂了没"。
+export func cicd_recent_runs() {
+  return fleet.invoke("cicdkit", "cicd.recent_runs", 20);
+}
+
+// cicd.deployments: 最近部署记录(镜像版本/目标集群/探测结果)。回答"最近部署到哪了"。
+export func cicd_deployments() {
+  return fleet.invoke("cicdkit", "cicd.deployments", 20);
+}
+
+// cicd.knowledge: 已采纳的 AI 故障诊断知识库条目。回答"之前遇到过类似报错"。
+export func cicd_knowledge() {
+  return fleet.invoke("cicdkit", "cicd.knowledge", 20);
+}
+
+// cicd.capabilities: cicdkit 能力清单(meta 自描述)。回答"cicdkit 能做什么"。
+export func cicd_capabilities() {
+  return fleet.invoke("cicdkit", "cicd.capabilities", 20);
+}
+
 // ── 注册 ──────────────────────────────────────────────────────────────
 // 必须在 route / tool 语句**之前**定义被引用的函数(lume 顶层按声明顺序求值),
 // 所以上面先写好, 这里再注册。
@@ -129,6 +160,21 @@ tool "tsm_model_health", "LLM 网关 provider 健康快照: 各上游的熔断/�
 tool "tsm_routes", "LLM 网关路由表: 模型别名 → 候选 provider 列表(策略/权重), 不含凭据。回答'某模型走哪家/权重多少'时用。",
      {}, (arg) => { return tsm_routes(); };
 
+tool "cicd_overview", "CI/CD 平台项目总览: 受管项目数、最近构建/部署状态分布。回答'cicdkit 管着几个项目/最近发布成功没'时用。",
+     {}, (arg) => { return cicd_overview(); };
+
+tool "cicd_recent_runs", "CI/CD 平台最近 N 条 pipeline run 的状态/阶段/耗时(不含原始日志)。回答'最近构建挂了没/哪个阶段失败'时用。",
+     {}, (arg) => { return cicd_recent_runs(); };
+
+tool "cicd_deployments", "CI/CD 平台最近部署记录: 镜像版本/目标集群/命名空间/服务探测结果。回答'最近部署到了哪个集群/镜像几号'时用。",
+     {}, (arg) => { return cicd_deployments(); };
+
+tool "cicd_knowledge", "CI/CD 平台已采纳的 AI 故障诊断知识库(错误模式→修复方案)。回答'之前遇到过类似构建/部署报错'时用。",
+     {}, (arg) => { return cicd_knowledge(); };
+
+tool "cicd_capabilities", "cicdkit 的 A2A 能力清单(meta 自描述)。回答'cicdkit 能帮我查什么'时用。",
+     {}, (arg) => { return cicd_capabilities(); };
+
 // ── 自检 ──────────────────────────────────────────────────────────────
 // 注册是有副作用的(框架侧多一个工具), 而"工具全没注册上"的表现是
 // 模型一本正经地回答"我没有可用的工具" —— 看起来像模型不配合,
@@ -138,7 +184,9 @@ export func registered() {
   let need = ["crm_stats", "crm_industries", "crm_stages",
               "scanner_picks", "scanner_meta",
               "tsm_overview", "tsm_capabilities", "tsm_usage",
-              "tsm_model_health", "tsm_routes"];
+              "tsm_model_health", "tsm_routes",
+              "cicd_overview", "cicd_recent_runs", "cicd_deployments",
+              "cicd_knowledge", "cicd_capabilities"];
   let miss = [];
   let i = 0;
   while (i < len(need)) {

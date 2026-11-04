@@ -35,6 +35,8 @@ const EXAMPLES = [
   "行情数据更新到哪天了？",
   "我网关今天烧了多少 token，成本怎么样？",
   "哪个 provider 在降级或延迟最高？",
+  "最近构建/发布状态怎么样，有没有挂了的？",
+  "之前遇到过类似部署失败的情况吗，知识库怎么说？",
 ];
 
 /** 过程里的一条。tool/round 来自 SSE 的 note，其余是本地状态。 */
@@ -71,6 +73,21 @@ function splitTableRow(row: string): string[] {
  */
 function renderMarkdown(md: string): string {
   if (!md) return "";
+  // 0) 流式截断容忍: LLM 逐字吐出, 某帧可能卡在半个标记上(** / ` / ``` 未闭合),
+  //    直接渲染会裸露星号/反引号(观感像乱码)。每帧是对"全量 answer"重渲染, 所以
+  //    只需检测末尾未闭合就补一个 —— 补的是"让当前帧变合法"; 下一帧标记闭合后
+  //    计数变偶, 自动不再触发, 不影响最终结果。按 围栏→行内→加粗 的顺序补,
+  //    避免 ``` 里的 ` 干扰单 ` 计数。
+  {
+    let text = md;
+    const fences = (text.match(/```/g) || []).length;
+    if (fences % 2 === 1) text += "\n```";
+    const ticks = (text.replace(/```/g, "").match(/`/g) || []).length;
+    if (ticks % 2 === 1) text += "`";
+    const bolds = (text.match(/\*\*/g) || []).length;
+    if (bolds % 2 === 1) text += "**";
+    md = text;
+  }
   const codeBlocks: string[] = [];
   // 1) 先抽出 ``` 代码块，保护内容不被后续规则误伤
   md = md.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
@@ -377,8 +394,8 @@ function ProcessView({
           )}
         </div>
         <p className="foot-note">
-          回答由模型基于上述工具返回的数据组织，数据来自 crm / scanner / tsm-hub 三个节点（网关只读），
-          不含客户明细。整个过程由 lume 框架的 ReAct 循环驱动，无额外服务进程。
+          回答由模型基于上述工具返回的数据组织，数据来自 crm / scanner / tsm-hub / cicdkit 四个节点
+          （网关与 CI/CD 均只读），不含客户明细。整个过程由 lume 框架的 ReAct 循环驱动，无额外服务进程。
         </p>
       </section>
     </>

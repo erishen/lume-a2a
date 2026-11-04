@@ -145,44 +145,6 @@ export interface FleetNode {
   summary: string;
 }
 
-/** 业务场景: 客户行业 × 当日信号。与 src/promote.lume 的返回一一对应。 */
-export interface PromoteTarget {
-  code: string;
-  name: string;
-  industry: string;
-  /** true = scanner 今日入选；false = 同行业潜在关注 */
-  signaled: boolean;
-  score: number;
-  change: number;
-  signals: string[];
-}
-
-export interface PromoteRec {
-  industry: string;
-  customers: number;
-  /** exact=经实体索引(USCC/代码)确认; mixed=部分; keyword=仅靠公司名关键词 */
-  basis: "exact" | "mixed" | "keyword";
-  signal_count: number;
-  target_count: number;
-  targets: PromoteTarget[];
-  reason: string;
-}
-
-export interface PromoteResult {
-  as_of: string;
-  coverage: {
-    customers: number;
-    customer_industries: number;
-    industries_covered: number;
-    industries_not_in_map: number;
-    unclassified_customers: number;
-  };
-  recommendations: PromoteRec[];
-  not_in_map: { industry: string; customers: number; reason: string }[];
-  trace: { node: string; at: number; note: string }[];
-  sources: { customers: string; picks: string; industry_map: string };
-}
-
 /** 实体索引中的一条（src/graph.lume 的 by_code 记录） */
 export interface EntityRecord {
   code: string;
