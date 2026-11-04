@@ -556,9 +556,15 @@ CPU.
   value of the i-th byte"; non-ASCII characters fall to `~3F` in query frames. For lossless
   Chinese, use the A2A JSON body.
 - **No async background execution**: lume has no `spawn`/`exec`; `http_*` blocks
-  synchronously. This demo's `message/send` all execute synchronously and return; for the
-  long-task model see `lume-lan`'s `a2a_worker.py` approach (register `submitted`, host
-  process advances).
+  synchronously. Sync capabilities (`sector.*` / `customer.*` / `entity.*`) run to
+  completion in a single `message/send`. Work that must actually *do* something goes
+  through **`task.delegate`**: a2a acts as a signed proxy to the execution workbench — it
+  hands the job to an executor (default: resolve-lume's sidecar `/api/jobs`) via
+  `exec.submit`, leaves the task in `working`, and lazily advances it on `tasks/get`
+  (`observe_delegate` polls `exec.status`). a2a stays the sole writer of task state; the
+  real `spawn`/`exec`/`shell` lives on the executor side. The old host-level poller
+  (`a2a_worker.py`) is now marked legacy: it only advanced the long-removed
+  `batch.process`, scans 0 tasks by default, and is not wired into the default flow.
 - **The console's `/api/*` has no auth**: read-only + no credentials, provided it's bound
   to `127.0.0.1` only.
 

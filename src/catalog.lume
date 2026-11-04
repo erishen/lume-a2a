@@ -8,13 +8,16 @@
 // 没有任何业务含义。留着会让读者误判项目重心, 也让 Agent Card 对外撒谎:
 // 声称有能力, 实际只是回显。
 //
-// 现在四项, 都是这个节点真做的事:
+// 现在五项, 都是这个节点真做的事:
 //   sector.movement   行业级动向(聚合, 不下探个股)
 //   customer.reach    本节点已知的行业客户覆盖(转 crm)
 //   entity.resolve    按 USCC/证券代码解析实体
+//   task.delegate     把「要动手」的活派给执行工作台(默认 resolve-lume), 任务停 working, tasks/get 懒推进
 //   node.capabilities 自检: 我现在能做什么
 //
-// ⚠️ 边界: 没有任何能力返回个股买卖方向。这是刻意的, 见 README「产品定位」。
+// ⚠️ 边界: 前四项(含 task.delegate)都不返回个股买卖方向。task.delegate 是
+// 查询侧借执行侧手 —— a2a 自己**不跑**任何 job, 只把指令递给 executor 并落任务态,
+// 真正的 spawn/exec 留在 executor(resolve-lume sidecar)侧。
 //
 // 这与三处消费方共用: /api/capabilities、Agent Card 的 skills、dispatch()。
 let CAPS = [
@@ -49,6 +52,21 @@ let CAPS = [
     ],
     "latency_ms": 50,
     "kind": "query",
+  },
+  {
+    "name": "task.delegate",
+    "title": "派活给执行工作台",
+    "desc": "把一段要真正动手执行的指令(prompt)派给执行工作台(默认 resolve-lume)。" +
+            "本节点**不自己跑**, 只把 job 通过签名 peer 递给 executor, 任务停在 working, " +
+            "由 tasks/get 懒推进(查 executor 的 job 态落 completed/failed)。" +
+            "executor 不可达时如实回 input-required, 不悄悄回退。",
+    "args": [
+      { "k": "prompt", "label": "交给执行工作台的指令", "required": true, "sample": "扫描并总结当日信号" },
+      { "k": "executor", "label": "executor 节点名(默认 resolve-lume)", "required": false, "sample": "resolve-lume" },
+      { "k": "taskId", "label": "关联任务 id(可选, 透传给 executor)", "required": false, "sample": "" },
+    ],
+    "latency_ms": 3000,
+    "kind": "delegate",
   },
   {
     "name": "node.capabilities",

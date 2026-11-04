@@ -432,6 +432,10 @@ func handle_stream(mid, params) {
       "任务已登记; 用 tasks/get 轮询进度", null));
     return { sse: events };
   }
+  // task.delegate 走 SSE 时同样带 job(executor job_id): 存下 payload, 与
+  // handle_send 保持一致, 否则流式委派的任务在 tasks/get 时无法懒推进。
+  let js = get(r, "job", null);
+  if (js != null) { a2a.store_payload(tid, js); }
   if (len(arts) > 0) {
     let art = get(arts, 0, {});
     push(events, sse_frame(mid, tid, ctx, "artifact-update", {},
@@ -484,7 +488,10 @@ post "/a2a", (req) => {
     return handle_stream(mid, params);
   }
   if (method == "tasks/get" or method == "GetTask") {
-    let t = a2a.load(str(get(params, "id", "")));
+    let tid = str(get(params, "id", ""));
+    // 懒推进: 委派出去的 working 任务, 顺手查 executor 的 job 态, 能落终态就落。
+    // a2a 仍是任务态唯一写者; executor 不可达时 observe_delegate 原样返回 working。
+    let t = a2a.observe_delegate(tid);
     if (t == null) { return rpc_error(mid, -32001, "task not found"); }
     return { jsonrpc: "2.0", id: mid, result: t };
   }
@@ -576,6 +583,10 @@ func handle_send(mid, params) {
     return { jsonrpc: "2.0", id: mid,
              result: a2a.advance_with_message(id, st, str(get(r, "note", ""))) };
   }
+  // task.delegate 返回 working 并带 job(executor 的 job_id): 先存下 payload,
+  // 再 advance(working) —— observe_delegate(tasks/get 时) 靠它读 executor 态。
+  let j = get(r, "job", null);
+  if (j != null) { a2a.store_payload(id, j); }
   let done = a2a.advance(id, st, get(r, "artifacts", []), str(get(r, "note", "")));
   return { jsonrpc: "2.0", id: mid, result: done };
 }

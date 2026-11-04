@@ -486,8 +486,13 @@ submitted ──▶ working ──▶ completed
 - **帧文本只保证 ASCII 保真**：lume 没有「取第 i 个字节的数值」的内建，
   非 ASCII 字符在 query 帧里会落成 `~3F`。需要无损传中文走 A2A 的 JSON body。
 - **没有异步后台执行**：lume 无 `spawn`/`exec`，`http_*` 同步阻塞。
-  本演示的 `message/send` 都是同步执行完再返回；长任务模型见 `lume-lan` 的
-  `a2a_worker.py` 做法（登记 `submitted`，宿主进程推进）。
+  同步能力（`sector.*`/`customer.*`/`entity.*`）一条 `message/send` 跑完即返回。
+  要动手的活走 **`task.delegate`**：a2a 把自己当成「执行工作台的签名代理」——
+  把 job 经 `exec.submit` 递给 executor（默认 resolve-lume 的 sidecar `/api/jobs`），
+  任务停 `working`；`tasks/get` 时 `observe_delegate` 懒推进（查 `exec.status` 落终态）。
+  a2a 仍是任务态唯一写者，真正的 `spawn`/`exec`/`shell` 留在 executor 侧。
+  旧的宿主级 poller（`a2a_worker.py`）已标 legacy：它只推早已移除的 `batch.process`，
+  现默认扫到 0 个任务，不接默认流程。
 - **控制台的 `/api/*` 不鉴权**：只读 + 不含凭据，前提是只绑 `127.0.0.1`。
 
 ## 安全模型

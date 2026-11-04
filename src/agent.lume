@@ -112,6 +112,71 @@ export func cicd_capabilities() {
   return fleet.invoke("cicdkit", "cicd.capabilities", 20);
 }
 
+// ── lan(lume-lan 局域网看板能力节点)──────────────────────────────────
+// 4 个**无参**只读能力: 全走 .data 快照摘要(设备数/流量排行/域名 Top/
+// 集群在线数), 不含 200KB 逐点序列 —— 对端 agent 问"局域网谁在线/谁刷
+// 流量/访问什么域名"时用。节点侧已做摘要纪律, 这里原样透传。
+
+// lan.devices: 局域网设备快照(在线设备数 + ip/mac/网关 + 网段/扫描时间)。回答"现在有哪些设备"。
+export func lan_devices() {
+  return fleet.invoke("lan", "lan.devices", 20);
+}
+
+// lan.traffic: 路由器流量排行(每 IP 近 5h rx/tx 汇总)。回答"最近谁下载最多"。
+export func lan_traffic() {
+  return fleet.invoke("lan", "lan.traffic", 20);
+}
+
+// lan.dns: DNS 域名访问 Top(各设备访问的域名/次数, AdGuard 统计)。回答"谁在刷什么域名"。
+export func lan_dns() {
+  return fleet.invoke("lan", "lan.dns", 20);
+}
+
+// lan.peers: A2A 集群探测结果(在线节点数/各 peer 可达性)。回答"哪些节点活着"。
+export func lan_peers() {
+  return fleet.invoke("lan", "lan.peers", 20);
+}
+
+// ── talentlens(GitHub 人才雷达能力节点)─────────────────────────────────
+// 4 个**无参**只读能力: 全读 data/github 快照摘要(仓库聚合/人才信号/雷达高分/
+// 关注名册), 节点侧已做摘要纪律(radar top10 裁字段、people 每侧 10 条去
+// avatar), 这里原样透传。问"某 owner 的人才信号/仓库活跃度"时用。
+
+// talent.overview: owner 仓库聚合(活跃仓库数/语言分布/活跃度/star Top)。回答"某 owner 有多少仓库、主力语言、活跃度"。
+export func talent_overview() {
+  return fleet.invoke("talentlens", "talent.overview", 20);
+}
+
+// talent.insight: 人才信号摘要(活跃比/描述占比/平均停推天数/总 star)。回答"某 owner 的维护质量/人才信号怎么样"。
+export func talent_insight() {
+  return fleet.invoke("talentlens", "talent.insight", 20);
+}
+
+// talent.radar: 雷达高分榜(score 降序 Top 10, 裁字段)。回答"雷达里谁分高/值得关注的人"。
+export func talent_radar() {
+  return fleet.invoke("talentlens", "talent.radar", 20);
+}
+
+// talent.people: 关注名册摘要(follower/following 总数 + 每侧取样 10)。回答"关注过某 owner 的人里有谁"。
+export func talent_people() {
+  return fleet.invoke("talentlens", "talent.people", 20);
+}
+
+// ── resolve-lume(智能工作台能力节点)───────────────────────────────────
+// 2 个**无参**只读能力: 全读本地 souls/ + sidecar/builtin-tools.json 的
+// 摘要目录(技能/工具"能干什么"的清单), 不含参数值、不暴露执行面 —— 对端
+// agent 问"工作台能帮我干什么活/有什么工具"时用。实际执行仍走 resolve-lume 自己。
+
+// resolve.skills: PSE 可编排任务目录(7 个技能的 name/desc/触发词, 截断)。回答"工作台有哪些 PSE 流水线/技能"。
+export func resolve_skills() {
+  return fleet.invoke("resolve-lume", "resolve.skills", 20);
+}
+
+// resolve.tools: sidecar 内置工具目录(42 个工具的 name/desc 截 120 字, 不含参数值)。回答"工作台有哪些工具/能调什么 API"。
+export func resolve_tools() {
+  return fleet.invoke("resolve-lume", "resolve.tools", 20);
+}
+
 // ── 注册 ──────────────────────────────────────────────────────────────
 // 必须在 route / tool 语句**之前**定义被引用的函数(lume 顶层按声明顺序求值),
 // 所以上面先写好, 这里再注册。
@@ -175,6 +240,36 @@ tool "cicd_knowledge", "CI/CD 平台已采纳的 AI 故障诊断知识库(错误
 tool "cicd_capabilities", "cicdkit 的 A2A 能力清单(meta 自描述)。回答'cicdkit 能帮我查什么'时用。",
      {}, (arg) => { return cicd_capabilities(); };
 
+tool "lan_devices", "局域网设备快照: 现在有哪些设备在线(ip/mac/网关)、网段与扫描时间。回答'局域网现在有哪些设备/谁在线'时用。",
+     {}, (arg) => { return lan_devices(); };
+
+tool "lan_traffic", "路由器流量排行: 每个 IP 近 5 小时 rx/tx 汇总。回答'最近谁在刷流量/下载最多'时用。",
+     {}, (arg) => { return lan_traffic(); };
+
+tool "lan_dns", "DNS 域名访问 Top: 各设备访问的域名与次数(AdGuard 统计)。回答'哪些设备在访问什么域名'时用。",
+     {}, (arg) => { return lan_dns(); };
+
+tool "lan_peers", "A2A 集群探测结果: 在线节点数、各 peer 可达性与能力数。回答'集群里还有哪些节点活着'时用。",
+     {}, (arg) => { return lan_peers(); };
+
+tool "talent_overview", "GitHub owner 仓库聚合: 活跃仓库数 / 语言分布 / 活跃度(recency) / star Top。回答'某 owner 有多少仓库、主力语言、活跃度'时用。",
+     {}, (arg) => { return talent_overview(); };
+
+tool "talent_insight", "GitHub 人才信号摘要: 活跃比 / 有描述占比 / 平均停推天数 / 总 star·fork / followers。回答'某 owner 的维护质量/人才信号怎么样'时用。",
+     {}, (arg) => { return talent_insight(); };
+
+tool "talent_radar", "GitHub 雷达高分榜: score 降序 Top 10(login/score/followers/代表仓库)。回答'雷达里谁分高/值得关注的人'时用。",
+     {}, (arg) => { return talent_radar(); };
+
+tool "talent_people", "GitHub 关注名册摘要: follower/following 总数 + 每侧取样 10。回答'关注/被关注某 owner 的人里有谁'时用。",
+     {}, (arg) => { return talent_people(); };
+
+tool "resolve_skills", "智能工作台(resolve-lume)的 PSE 可编排任务目录: 7 个技能的 name/desc/触发词。回答'工作台能帮我干什么活/有什么 PSE 流水线'时用。",
+     {}, (arg) => { return resolve_skills(); };
+
+tool "resolve_tools", "智能工作台(resolve-lume)的 sidecar 内置工具目录: 42 个工具的 name/desc。回答'工作台有哪些工具/能调什么 API'时用。",
+     {}, (arg) => { return resolve_tools(); };
+
 // ── 自检 ──────────────────────────────────────────────────────────────
 // 注册是有副作用的(框架侧多一个工具), 而"工具全没注册上"的表现是
 // 模型一本正经地回答"我没有可用的工具" —— 看起来像模型不配合,
@@ -186,7 +281,11 @@ export func registered() {
               "tsm_overview", "tsm_capabilities", "tsm_usage",
               "tsm_model_health", "tsm_routes",
               "cicd_overview", "cicd_recent_runs", "cicd_deployments",
-              "cicd_knowledge", "cicd_capabilities"];
+              "cicd_knowledge", "cicd_capabilities",
+              "lan_devices", "lan_traffic", "lan_dns", "lan_peers",
+              "talent_overview", "talent_insight", "talent_radar",
+              "talent_people",
+              "resolve_skills", "resolve_tools"];
   let miss = [];
   let i = 0;
   while (i < len(need)) {

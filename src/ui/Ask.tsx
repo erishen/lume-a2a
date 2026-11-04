@@ -28,15 +28,63 @@
  */
 import React from "react";
 
-const EXAMPLES = [
-  "我们有多少客户，分布在哪些行业？",
-  "哪个行业的客户推进得最靠前？",
-  "今天有哪些标的在放信号？",
-  "行情数据更新到哪天了？",
-  "我网关今天烧了多少 token，成本怎么样？",
-  "哪个 provider 在降级或延迟最高？",
-  "最近构建/发布状态怎么样，有没有挂了的？",
-  "之前遇到过类似部署失败的情况吗，知识库怎么说？",
+/** 示例按节点分七类。每类对应一个 A2A 节点的工具能力:
+ *  CRM 3 / 行情 2 / LLM 网关(tsm) 5 / 构建发布(cicd) 5 / 局域网(lan) 4 /
+ *  GitHub 人才(talent) 4 / 智能工作台(resolve) 2, 共 25 个业务工具;
+ *  工具池 total:36 = 25 业务 + 11 框架内建。每类挑 2-4 条典型, 展示"能问什么"的全貌, 不做随机。 */
+const EXAMPLES: { cat: string; items: string[] }[] = [
+  {
+    cat: "客户 CRM",
+    items: [
+      "我们有多少客户，分布在哪些行业？",
+      "哪个行业的客户推进得最靠前？",
+    ],
+  },
+  {
+    cat: "行情 daoye",
+    items: [
+      "今天有哪些标的在放信号？",
+      "行情数据更新到哪天了？",
+    ],
+  },
+  {
+    cat: "LLM 网关 tsm",
+    items: [
+      "我网关今天烧了多少 token，成本怎么样？",
+      "哪个 provider 在降级或延迟最高？",
+    ],
+  },
+  {
+    cat: "构建发布 cicd",
+    items: [
+      "最近构建/发布状态怎么样，有没有挂了的？",
+      "之前遇到过类似部署失败的情况吗，知识库怎么说？",
+    ],
+  },
+  {
+    cat: "局域网 lan",
+    items: [
+      "现在局域网有哪些设备在线？",
+      "最近 5 小时谁在下载流量最多？",
+      "局域网里谁在刷域名最多？",
+      "集群里还有哪些节点活着？",
+    ],
+  },
+  {
+    cat: "GitHub 人才 talent",
+    items: [
+      "我最近的 GitHub 人才信号怎么样？主力语言、活跃度？",
+      "雷达里谁的分最高、值得关注？",
+      "谁在关注/被我关注，各自有多少人？",
+    ],
+  },
+  {
+    cat: "智能工作台 resolve",
+    items: [
+      "我的智能工作台能帮我干什么活？有哪些 PSE 技能？",
+      "工作台里有哪些内置工具能调？",
+    ],
+  },
 ];
 
 /** 过程里的一条。tool/round 来自 SSE 的 note，其余是本地状态。 */
@@ -172,8 +220,13 @@ function renderMarkdown(md: string): string {
       continue;
     }
     if (/^\d+\.\s+/.test(line)) {
+      // 有序列表。逐个编号项可能被 sub-bullet 拆成「每项一个 <ol>」（本渲染器
+      // 不认嵌套，bullet 会关掉上一个 <ol>），那样浏览器每项都从 1 起数。
+      // 解法：开 <ol> 时把该行**真实编号**写进 start，拆成单条也显示对。
+      const numM = /^(\d+)\.\s+/.exec(line);
+      const num = numM ? parseInt(numM[1], 10) : 1;
       if (inUl) { out.push("</ul>"); inUl = false; }
-      if (!inOl) { out.push("<ol class=\"md-ol\">"); inOl = true; }
+      if (!inOl) { out.push(`<ol start="${num}" class="md-ol">`); inOl = true; }
       out.push(`<li>${line.replace(/^\d+\.\s+/, "")}</li>`);
       continue;
     }
@@ -196,6 +249,9 @@ export function AskPanel(): React.ReactElement {
   const [steps, setSteps] = React.useState<Step[]>([]);
   const [answer, setAnswer] = React.useState("");
   const [question, setQuestion] = React.useState("");
+  // 会话历史: 每次把之前几轮的 user/assistant 问答一起发给后端, 让 agent
+  // 能"接着上次继续问"。上限对齐后端 (agent.h: 12 条, 每条 ≤2000 字)。
+  const [history, setHistory] = React.useState<{ role: string; content: string }[]>([]);
   // 每次提问自增，用来中途取消：上一个请求的 delta 不该落到新答案里。
   const runId = React.useRef(0);
 
@@ -210,17 +266,20 @@ export function AskPanel(): React.ReactElement {
     setQuestion(que);
 
     const my = ++runId.current;
+    // 本轮的会话历史快照(不含当前问题)。追问时带上, 让 agent 记得上下文。
+    const prevHistory = history;
     try {
       const res = await fetch("/react/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: que }),
+        body: JSON.stringify({ message: que, history: prevHistory.length ? prevHistory : undefined }),
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "";
+      let fullAnswer = ""; // 本地镜像: 循环正常结束后追加进 history, 供下一轮追问
 
       // SSE 是"行"协议，但网络分片不保证按行到达：一次 read 可能只拿到
       // 半行。所以必须攒缓冲、按 \n\n 切完整事件 —— 直接对每个 chunk 做
@@ -244,6 +303,7 @@ export function AskPanel(): React.ReactElement {
             continue; // 半个事件，等下一片
           }
           if (ev.t === "delta" && ev.d) {
+            fullAnswer += ev.d;
             setAnswer((prev) => prev + ev.d);
           } else if (ev.t === "note" && ev.d) {
             const d = ev.d;
@@ -258,6 +318,17 @@ export function AskPanel(): React.ReactElement {
             setErr(ev.d || "调用失败");
           }
         }
+      }
+      // 本轮成功拿到答案: 把 "用户问 + agent 答" 追加进会话历史。
+      // 对齐后端上限 (AGENT_MAX_HISTORY=12, 每条 content ≤2000 字): 超了就
+      // 从最旧的开始丢, 让 agent 记得最近的上下文, 而不是把整段历史塞爆。
+      if (fullAnswer.trim()) {
+        const next = [
+          ...prevHistory,
+          { role: "user" as const, content: que },
+          { role: "assistant" as const, content: fullAnswer.slice(0, 2000) },
+        ];
+        setHistory(next.length > 12 ? next.slice(next.length - 12) : next);
       }
     } catch (e) {
       if (my === runId.current) setErr(String(e));
@@ -293,14 +364,37 @@ export function AskPanel(): React.ReactElement {
           <button className="primary slim" disabled={busy} onClick={() => void ask()}>
             {busy ? "思考中…" : "提问"}
           </button>
+          {history.length > 0 && !busy && (
+            <button
+              className="slim"
+              onClick={() => {
+                setHistory([]);
+                setAnswer("");
+                setQuestion("");
+                setSteps([]);
+                setErr("");
+              }}
+            >
+              新对话
+            </button>
+          )}
         </div>
+        {history.length > 0 && !busy && (
+          <p className="hint" style={{ marginTop: 8 }}>
+            已记住 {history.length} 条上下文，可接着追问；点「新对话」清空。
+          </p>
+        )}
 
         <div className="ask-examples">
-          <span className="hint">试试：</span>
-          {EXAMPLES.map((e) => (
-            <button key={e} className="chip" disabled={busy} onClick={() => void ask(e)}>
-              {e}
-            </button>
+          {EXAMPLES.map((g) => (
+            <div key={g.cat} className="ask-cat">
+              <span className="ask-cat-label">{g.cat}</span>
+              {g.items.map((e) => (
+                <button key={e} className="chip" disabled={busy} onClick={() => void ask(e)}>
+                  {e}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
 
@@ -313,7 +407,7 @@ export function AskPanel(): React.ReactElement {
       </section>
 
       {(steps.length > 0 || answer) && (
-        <ProcessView question={question} steps={steps} answer={answer} busy={busy} />
+        <ProcessView question={question} steps={steps} answer={answer} busy={busy} history={history} />
       )}
     </div>
   );
@@ -321,15 +415,63 @@ export function AskPanel(): React.ReactElement {
 
 /* 过程 + 结论。过程在前：让人先看到"怎么来的"，再看"是什么"。 */
 function ProcessView({
-  question, steps, answer, busy,
+  question, steps, answer, busy, history,
 }: {
   question: string;
   steps: Step[];
   answer: string;
   busy: boolean;
+  history: { role: string; content: string }[];
 }): React.ReactElement {
   const tools = steps.filter((s) => s.kind === "tool");
   const rounds = steps.filter((s) => s.kind === "round");
+
+  // 前几轮对话线程(追问的"上下文感"): 每轮完成后 user/assistant 两条追加进
+  // history, 按 2 条一组配对。若最后一对 == 当前 question/answer(已追加), 排除
+  // 它 —— 因为它已经显示在本卡片的标题与正文里。
+  const turns: { user: string; assistant: string }[] = [];
+  for (let i = 0; i + 1 < history.length; i += 2) {
+    if (history[i].role === "user" && history[i + 1].role === "assistant") {
+      turns.push({ user: history[i].content, assistant: history[i + 1].content });
+    }
+  }
+  const isLastTurnCurrent =
+    turns.length > 0 &&
+    turns[turns.length - 1].user === question &&
+    turns[turns.length - 1].assistant === answer;
+  const prevTurns = isLastTurnCurrent ? turns.slice(0, -1) : turns;
+  // 复制按钮的"已复制"提示态, 2 秒后自动复位。
+  const [copied, setCopied] = React.useState(false);
+
+  // 复制当前回答的纯文本原文(answer 是 markdown 源, 复制源文比复制渲染后
+  // 的 HTML 更有用)。优先 Clipboard API; 非安全上下文(某些 file:// 打开方式)
+  // 退回 textarea + execCommand。复制成功置 copied=true, 2s 后复位。
+  const copyAnswer = async () => {
+    const txt = answer.trim();
+    if (!txt) return;
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(txt);
+        ok = true;
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+    } catch {
+      ok = false;
+    }
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   return (
     <>
@@ -379,9 +521,20 @@ function ProcessView({
       </section>
 
       <section className="card answer-card">
-        <h2>
-          回答
-          {question && <span className="hint">{question}</span>}
+        <h2 className="answer-head">
+          <span>
+            回答
+            {question && <span className="hint">{question}</span>}
+          </span>
+          {answer.trim() && (
+            <button
+              className={"copy-btn" + (copied ? " copied" : "")}
+              onClick={() => void copyAnswer()}
+              title="复制回答全文（纯文本）"
+            >
+              {copied ? "已复制" : "复制"}
+            </button>
+          )}
         </h2>
         <div className="answer-body">
           {answer ? (
@@ -393,9 +546,30 @@ function ProcessView({
             <p className="hint">{busy ? "正在组织回答…" : "（无内容）"}</p>
           )}
         </div>
+        {prevTurns.length > 0 && (
+          <details className="prev-turns">
+            <summary>
+              前 {prevTurns.length} 轮对话（agent 已带着这些上下文回答当前问题）
+            </summary>
+            <ol>
+              {prevTurns.map((t, i) => (
+                <li key={i} className="prev-turn">
+                  <div className="prev-q">
+                    <span className="tag" data-tone="ok">问 {i + 1}</span>
+                    <span>{t.user}</span>
+                  </div>
+                  <div className="prev-a">
+                    <span className="tag">答 {i + 1}</span>
+                    <span>{t.assistant}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         <p className="foot-note">
-          回答由模型基于上述工具返回的数据组织，数据来自 crm / scanner / tsm-hub / cicdkit 四个节点
-          （网关与 CI/CD 均只读），不含客户明细。整个过程由 lume 框架的 ReAct 循环驱动，无额外服务进程。
+          回答由模型基于上述工具返回的数据组织，数据来自 crm / scanner / tsm-hub / cicdkit / lan / talentlens / resolve-lume 七个节点
+          （网关、CI/CD、局域网看板、GitHub 人才雷达与智能工作台均只读），不含客户明细。整个过程由 lume 框架的 ReAct 循环驱动，无额外服务进程。
         </p>
       </section>
     </>

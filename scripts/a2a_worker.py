@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
-"""a2a_worker.py — 推进长任务(submitted → working → completed)
+"""a2a_worker.py — [LEGACY] 宿主级兜底 poller
 
-为什么必须有这个进程
+⚠️ 本脚本是**旧的长任务推进器**, 默认**不启用**。
+它只推进 `batch.process` —— 而 `batch.process` 已在项目收敛时被移除,
+所以现在它扫到的任务永远是 0(实测: 日志只有"推进 0 个")。
+
+长任务的新路线(C-A, executor 委派)是:
+    node.lume: task.delegate → 派给 executor(resolve-lume sidecar)→ 任务停 working
+    node.lume: tasks/get     → observe_delegate 懒推进(查 executor 的 job 态落终态)
+真正的 spawn/exec/shell 留在 executor 侧(宿主 sidecar), a2a 只做签名代理 + 任务态唯一写者。
+
+保留本文件仅作为「executor 与 a2a 都不可用时」的宿主级兜底, 且需要有人手动
+把某类任务重新登记成 `batch.process` 才有效。不要把它接回默认流程。
+
+原职责(历史说明)
 -------------------
 lume 没有 spawn/exec, http_* 也是「收完整个响应才返回」的同步调用。所以
 「立刻返回任务号、后台慢慢跑」在纯 lume 里做不到 —— 这不是偷懒, 是语言边界。

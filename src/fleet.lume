@@ -24,7 +24,7 @@ import "entity.lume" as ent;
 // 节点表。地址由环境变量给, 默认值就是本机 make dev 起的两个 peer 进程。
 // 用 PEER_FLEET 覆盖, 格式 "name=host:port,name=host:port"。
 // tsm-hub(LLM 网关能力节点)也进默认 fleet; 本地 make dev 时它跑在 :19070。
-let default_fleet = "crm=127.0.0.1:18102,scanner=127.0.0.1:18103,tsm-hub=127.0.0.1:19070,cicdkit=127.0.0.1:10081";
+let default_fleet = "crm=127.0.0.1:18102,scanner=127.0.0.1:18103,tsm-hub=127.0.0.1:19070,cicdkit=127.0.0.1:10081,lan=127.0.0.1:18096,talentlens=127.0.0.1:18112,resolve-lume=127.0.0.1:18114";
 
 func fleet_spec(): string {
   let v = env("PEER_FLEET");
@@ -129,16 +129,22 @@ export func host_of(name: string): string {
 // 但**不能靠前缀推目标** —— 那等于把命名约定变成了路由规则, 改个名字就断。
 // 参数名不能用 node / tool: 都是保留字, 在参数位会被拒
 // (--check 报 "expected parameter name")。lib/peer.lume 文件头第 8 条记过。
+// 无参薄壳: 已注册的 30+ 个只读工具全走这里(等价于 args = {})。
 export func invoke(target: string, cap_id: string, timeout: int) {
-  // 这是**所有跨节点调用的唯一入口**, 所以埋点放这里一处就够 ——
-  // 散在各调用点的话, 迟早漏掉一处, 而漏掉的那处正好是出问题的那条链路。
+  return invoke_args(target, cap_id, {}, timeout);
+}
+
+// 带参变体: 把 args 塞进 body 的 arguments。task.delegate / observe_delegate
+// 两个调用点用 —— 需要把 job 参数递给对端(区别于原有 30 个无参工具)。
+export func invoke_args(target: string, cap_id: string, args, timeout: int) {
   let t0 = int(now());
   let host = host_of(target);
   if (len(host) == 0) {
     trace.record(self_name(), target, cap_id, 0, false, "unknown node", 0, "");
     return { ok: false, error: "未知节点 '" + target + "'(检查 PEER_FLEET)", node: target };
   }
-  let body = stringify({ "tool": cap_id, "arguments": {} });
+  if (args == null) { args = {}; }
+  let body = stringify({ "tool": cap_id, "arguments": args });
   let r = peer.post_peer(host, "/peer/invoke", body, timeout);
   let ms = (int(now()) - t0) * 1000;
   let size = len(str(get(r, "body", "")));

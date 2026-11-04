@@ -248,7 +248,7 @@ export func card() {
     name: node_name(),
     description: "Lume A2A 演示节点: 展示 peer 之间如何发现(Agent Card)、" +
                  "签名调用(message/send)、多跳转发与任务生命周期。" +
-                 "只做只读/转发, 不提供任何写入或执行能力。",
+                 "只读能力(sector/customer/entity)不下探个股; task.delegate 把要动手的活派给执行工作台, 本节点不自己执行。",
     version: "1.0.0",
     protocolVersion: "1.0",
     supportedInterfaces: [
@@ -299,8 +299,79 @@ export func dispatch(cap_name: string, text: string, args, hops: int) {
   if (cap_name == "sector.movement") { return cap_sector(args); }
   if (cap_name == "customer.reach") { return cap_reach(args); }
   if (cap_name == "entity.resolve") { return cap_entity(args); }
+  if (cap_name == "task.delegate") { return cap_delegate(args); }
   return { state: "rejected", artifacts: [],
            note: "unknown capability '" + cap_name + "'" };
+}
+
+// ── task.delegate: 把「真正要动手」的活派给执行工作台 ─────────────────
+//
+// 这是 a2a 从「查询工作台」借到「执行」的唯一通道: 本节点没有 spawn/exec,
+// 只把 job 通过**签名 peer 通道**递给 executor(默认 resolve-lume 的 sidecar),
+// 自己不停下来跑。任务停在 working, 由 tasks/get 懒推进 —— 见 observe_delegate。
+//
+// 不回退: executor 不可达就 input-required, **不**悄悄改由本节点自己慢慢跑。
+// 那会让 a2a 突然长出执行面, 边界糊掉(见 README「查询侧 vs 执行侧」)。
+func cap_delegate(args) {
+  let target = str(get(args, "executor", ""));
+  if (len(target) == 0) { target = "resolve-lume"; }
+  let prompt = str(get(args, "prompt", ""));
+  if (len(prompt) == 0) {
+    return { state: "input-required", artifacts: [],
+             note: "task.delegate 需要 prompt(交给执行工作台的指令)" };
+  }
+  let payload = { prompt: prompt };
+  let tid = str(get(args, "taskId", ""));
+  if (len(tid) > 0) { payload = put(payload, "taskId", tid); }
+  let model = str(get(args, "model", ""));
+  if (len(model) > 0) { payload = put(payload, "model", model); }
+  let t0 = int(now());
+  let r = fleet.invoke_args(target, "exec.submit", payload, 30);
+  let ms = (int(now()) - t0) * 1000;
+  if (!get(r, "ok", false)) {
+    // executor 未上线 / 不可达: 如实说, 并指出它依赖什么
+    return { state: "input-required", artifacts: [],
+             note: "executor '" + target + "' 不可达: " + str(get(r, "error", "")) +
+                   "(需该节点在线且其 sidecar 已启动)",
+             job: null };
+  }
+  let j = get(r, "result", {});
+  let job_id = str(get(j, "job_id", str(get(j, "id", ""))));
+  return { state: "working", artifacts: [],
+           note: "已派给 executor '" + target + "' (job_id=" + job_id + ", " + str(ms) + "ms)",
+           job: { executor: target, job_id: job_id,
+                  submitted_at: int(now()), prompt: prompt } };
+}
+
+// 懒推进: tasks/get 时查 executor 的 job 态, 把 a2a 任务落终态。
+// a2a 仍是任务态的**唯一写者** —— executor 不回调, 只在这里读它的状态。
+// 只推进 working 的委派任务; 非委派任务(无 payload.executor)原样返回。
+export func observe_delegate(id: string) {
+  let t = load(id);
+  if (t == null) { return null; }
+  if (str(get(get(t, "status", {}), "state", "")) != "working") { return t; }
+  let payload = get(get(t, "metadata", {}), "payload", {});
+  let exec = str(get(payload, "executor", ""));
+  let job_id = str(get(payload, "job_id", ""));
+  if (len(exec) == 0 or len(job_id) == 0) { return t; }
+  let r = fleet.invoke_args(exec, "exec.status", { job_id: job_id }, 5);
+  if (!get(r, "ok", false)) {
+    // executor 暂时不可达: 保持 working, 下次 tasks/get 再试(不记成 failed)。
+    return t;
+  }
+  let job = get(get(r, "result", {}), "job", get(r, "result", {}));
+  let jstat = str(get(job, "status", ""));
+  if (jstat == "succeeded") {
+    let ans = str(get(job, "answer", ""));
+    return advance(id, "completed", [artifact(ans)], "executor succeeded (job " + job_id + ")");
+  }
+  if (jstat == "failed") {
+    return advance(id, "failed", [], "executor failed (job " + job_id + ")");
+  }
+  if (jstat == "cancelled" or jstat == "canceled") {
+    return advance(id, "canceled", [], "executor canceled (job " + job_id + ")");
+  }
+  return t;  // running: 保持 working
 }
 
 // ── node.capabilities: 自检 ─────────────────────────────────────────
