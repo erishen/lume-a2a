@@ -1,18 +1,24 @@
 /* App.tsx —— 控制台外壳: 顶栏 + 三个页面
  *
- * ══ 为什么只剩三个页面 ═══════════════════════════════════════════════
+ * ══ 为什么是这几个页面 ═════════════════════════════════════════════
  * 之前有 8 个标签, 其中:
  *   「调用」「拓扑」依赖的能力(echo.roundtrip / relay)在收敛时已删除,
  *   打开就是坏的 —— 坏的页面比没有页面更伤信任。
  *   「这是什么」与首页内容重复, 「真实节点」与「接口」职责重叠。
  *
- * 现在只留三个, 每个回答一个独立问题:
- *   客户经营   这个项目对外产出什么
- *   实体对齐   产出依据有多可靠
- *   A2A 协商   两个 agent 怎么谈出结论
+ * 现在每个回答一个独立问题:
+ *   问 Agent     跨节点问一句话, 它自己决定查什么
+ *   客户经营     这个项目对外产出什么
+ *   实体对齐     产出依据有多可靠
+ *   A2A 协商     两个 agent 怎么谈出结论
+ *   Agent 过程   节点之间实际发生了什么(埋点流水)
+ *   任务         派出去的委派任务到哪一步了(executor 懒推进后的最新态)
  *
  * 节点身份、能力清单、Agent Card 这类"查得到就行"的信息,
  * 收进顶栏与页脚, 不再各占一个标签 —— 它们不构成"一页"。
+ *
+ * 克制: 不做 executor 控制台(看 sidecar job 明细 / SSE 流)—— 那是执行侧
+ * 的事, 归 resolve-lume 自己; a2a 只查询, 任务页也**只展示 + 取消**。
  */
 import React from "react";
 import type { AgentCard, Capability, FleetNode, NodeState } from "./types";
@@ -23,8 +29,9 @@ import { NegotiatePanel } from "./Negotiate";
 import { AgentPanel } from "./Agent";
 import { OutreachPanel } from "./Outreach";
 import { AskPanel } from "./Ask";
+import { TasksPanel } from "./Tasks";
 
-type Tab = "ask" | "outreach" | "entity" | "negotiate" | "agent";
+type Tab = "ask" | "outreach" | "entity" | "negotiate" | "agent" | "tasks";
 
 const TABS: [Tab, string, string][] = [
   ["ask", "问 Agent", "它自己决定查什么"],
@@ -32,6 +39,7 @@ const TABS: [Tab, string, string][] = [
   ["entity", "实体对齐", "凭什么相信这些结论"],
   ["negotiate", "A2A 协商", "两个 agent 怎么谈拢"],
   ["agent", "Agent 过程", "节点之间实际发生了什么"],
+  ["tasks", "任务", "派出去的任务到哪一步了"],
 ];
 
 function App(): React.ReactElement {
@@ -145,6 +153,7 @@ function App(): React.ReactElement {
         {tab === "entity" && <EntityPanel />}
         {tab === "negotiate" && <NegotiatePanel />}
         {tab === "agent" && <AgentPanel />}
+        {tab === "tasks" && <TasksPanel />}
       </main>
 
       {/* 页脚: 协议入口与能力清单。查得到就行, 不值得独占一页。 */}

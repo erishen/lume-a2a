@@ -39,7 +39,13 @@ export interface Task {
   status: { state: TaskState; timestamp: string; message?: unknown };
   artifacts: Artifact[];
   history: unknown[];
-  metadata: { capability?: string; hops?: number; trace?: TraceEntry[] };
+  metadata: {
+    capability?: string;
+    hops?: number;
+    trace?: TraceEntry[];
+    /** task.delegate 的执行侧句柄: executor = 承接方节点名, job_id = 它的 job */
+    payload?: { executor?: string; job_id?: string; [k: string]: unknown };
+  };
   node: string;
   created: number;
   updated: number;

@@ -300,6 +300,28 @@ get "/api/fleet", (req) => {
   return { ok: true, self: a2a.node_name(), mode: peer.key_mode(), nodes: fleet.probe_all() };
 };
 
+// 最近任务列表(前端「任务」Tab 用)。对 working 的委派任务先走一次
+// observe_delegate 懒推进, 这样页面打开时拿到的就是最新态 —— 不靠常驻
+// poller, 也和我们「a2a 是任务态唯一写者、只读摘要」的叙事一致。
+get "/api/tasks", (req) => {
+  let q = get(req, "query_params", {});
+  let n = int(get(q, "n", "30"));
+  if (n <= 0) { n = 30; }
+  if (n > 100) { n = 100; }
+  let first = a2a.recent(n);
+  let i = 0;
+  while (i < len(first)) {
+    let t = get(first, i, {});
+    if (str(get(get(t, "status", {}), "state", "")) == "working") {
+      // observe_delegate 只对带 payload.executor 的委派任务推进, 其他原样返回。
+      a2a.observe_delegate(str(get(t, "id", "")));
+    }
+    i = i + 1;
+  }
+  // 重新取一遍: observe_delegate 已把推进后的状态写回任务文件, 返回的就是最新态。
+  return { ok: true, tasks: a2a.recent(n) };
+};
+
 // 在指定节点上执行它声明的能力。body: {"node":"crm","capability":"crm.stats"}
 //
 // 白名单是**两层**的: 先确认节点在 PEER_FLEET 里, 再确认该能力确实出现在

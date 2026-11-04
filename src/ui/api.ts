@@ -134,6 +134,10 @@ export const api = {
   fleet: () =>
     getJson<{ ok: boolean; self: string; mode: string; nodes: FleetNode[] }>("/api/fleet"),
 
+  /** 最近任务列表。服务端对 working 的委派任务先懒推进再返回, 所以拿到的是最新态 */
+  tasks: (n = 30) =>
+    getJson<{ ok: boolean; tasks: Task[] }>(`/api/tasks?n=${n}`),
+
   /** 在真实节点上执行它自己声明的能力 */
   fleetInvoke: (node: string, capability: string) =>
     getJson<{ ok: boolean; node: string; capability: string; result: unknown; error: string }>(
