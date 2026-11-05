@@ -23,7 +23,7 @@
 //
 // 这不是为了"日志好看" —— 是为了让 Agent 页能回答一个具体问题:
 // **"这次结论是经过哪几个节点、花多久、有没有重试才拿到的"**。
-import "../../lume-core/lib/peer.lume" as peer;
+import "../vendor/lume-core/lib/peer.lume" as peer;
 
 let trace_path = "/app/.data/agent-trace.jsonl";
 // 单文件上限。超过就截断重写(保留最近一半), 防止长期运行把磁盘写满。

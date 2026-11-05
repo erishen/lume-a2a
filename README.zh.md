@@ -23,31 +23,28 @@
 
 ## 跑起来需要什么
 
-Docker 一条命令（`make docker-up`）只需要本机和 `.env`，不用先 clone 别的仓库 ——
-`lume` 二进制与 `lume-core/lib` 都按版本从 GitHub release 取。
+**单独 clone 本仓即可跑**,不用再同级 clone 兄弟仓:
 
-**但本地开发（`make dev` / `make check`）需要同级目录**，因为源码里写的是相对
-import（`../lume-core/lib/peer.lume`），而 `Makefile` 的 `LUME` 默认取
-`../lume/bin/lume`：
+- `lume-core` 的 `lib/*.lume`（解释器按路径 import 的源码）随仓 vendored 在
+  `vendor/lume-core/lib/`,`.gitignore` 放行它入库;
+- 二进制 `vendor/lume-core/bin/lume-core` 由 `make vendor` / `make bootstrap`
+  生成——本地有 `../lume-core` 时软链过去（快、离线、随手改即时生效）,
+  没有时从 GitHub pinned release 拉。二进制不入库（体积大、无法 review）,
+  首次 `make dev` 会自动补齐。
 
-```
-work/lume/
-├── lume/          # 语言与运行时（提供 bin/lume）
-├── lume-core/     # lib/peer.lume 等共享模块
-├── lume-crm/      # 被调用的真实节点（peer 端口 18102）
-├── lume-scanner/  # 被调用的真实节点（peer 端口 18103）
-└── lume-a2a/      # 本项目
-```
+源码里的 import 已经写成相对仓内路径 `vendor/lume-core/lib/peer.lume`
+（不再是跨仓的 `../lume-core/lib/...`）,`Makefile` 的 `LUME` 默认也指向
+`vendor/lume-core/bin/lume-core`。所以 `make dev` / `make check` 在**只有这一个
+仓库**的情况下就能跑通。
 
-```bash
-git clone https://github.com/erishen/lume        ../lume
-git clone https://github.com/erishen/lume-core   ../lume-core
-git clone https://github.com/erishen/lume-crm    ../lume-crm
-git clone https://github.com/erishen/lume-scanner ../lume-scanner
-```
+**可选**:同级目录有 `../lume-core` 的开发环境（monorepo）会自动优先用它的
+软链,lib 仍以 pinned tag 为源（`LUME_CORE_TAG`,默认 `v0.13.0`）,不跟着工作树漂。
 
-少任何一个，`make check` 会报 `cannot resolve import` 或找不到 `bin/lume` ——
-那是在告诉你缺目录，不是代码坏了。
+Docker 一条命令（`make docker-up`）同样不依赖兄弟仓——二进制与 `lume-core/lib`
+都按版本从 GitHub release 取。
+
+各版本 pin 在 `.vendor-stamp`（bin 版本 + lib tag）里可查;刷新用
+`make bootstrap`,强制走 release 用 `make bootstrap LUME_CORE_VERSION=...`。
 
 ## 这个项目干什么
 
@@ -377,9 +374,9 @@ make docker-down    # 停掉
    容器起不来，报 `undefined variable 'ed25519_pubkey'`，重复重启。
    `vendor/` 里放的是源码构建产物（含 TLS 预热修复），见 `vendor/.lume-build`。
 
-`lume-core/lib` 在镜像里放在**根目录** `/lume-core/lib`：源码写的是
-`../lume-core/lib/peer.lume`，从 `/app` 解析出来就是这个位置。平铺到
-`/app/lume-core` 会报 `cannot resolve import`。
+`lume-core/lib` 在镜像里放在 `/app/vendor/lume-core/lib`：源码写的是
+`vendor/lume-core/lib/peer.lume`（相对 `/app` 的 CWD 解析到此处）。这与本地
+vendored 路径一致，容器和本地不再分叉。
 
 ## 「问 Agent」页：纯 lume，无额外进程
 
@@ -451,7 +448,7 @@ scripts/check_public.lume  开原前闸门: 仓库里不得出现真实凭据
 scripts/seed_crm.lume      给 CRM 补演示客户(幂等)
 ```
 
-签名/验签/单次请求全部复用 **`../lume-core/lib/peer.lume`** —— 不复制一份，
+签名/验签/单次请求全部复用 **`lume-core/lib/peer.lume`**（已 vendor 进仓，见 `vendor/lume-core/lib/`）—— 不复制一份，
 因为两份实现一定会漂移，而漂移的表现是「一边通过、一边 401」。
 
 ## 任务状态机

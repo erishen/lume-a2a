@@ -21,7 +21,7 @@
 // 注册表查不到该节点 → unauthorized, 而报错看起来像"密钥错了"。
 //
 // 退出码: 0 全通过; 1 有断言失败
-import "../../lume-core/lib/peer.lume" as peer;
+import "../vendor/lume-core/lib/peer.lume" as peer;
 
 // 断言计数器用 list: lume 函数不能修改外部标量(int 值传递), list 是引用。
 let checks = [];
