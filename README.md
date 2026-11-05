@@ -337,7 +337,7 @@ signal, otherwise it degenerates into a plain stock list.
 ```
 cp .env.example .env   # fill PEER_ROOT (match crm/scanner)
 make docker-up         # start this node, console http://127.0.0.1:10190
-make fleet-verify      # 25 assertions: online / signature / real fields / whitelist / on-site comparison
+make fleet-verify      # per-item assertions: online / signing / real fields / whitelist / on-site comparison (count scales with fleet size)
 ```
 
 ## Why connect to real nodes

@@ -282,7 +282,7 @@ scanner 的 8 只入选标的全在食品饮料/汽车/钢铁等行业。所以�
 ```
 cp .env.example .env   # 填 PEER_ROOT(与 crm/scanner 一致)
 make docker-up         # 起本节点, 控制台 http://127.0.0.1:10190
-make fleet-verify      # 25 条断言: 在线 / 签名 / 真实字段 / 白名单 / 现场对比
+make fleet-verify      # 逐条断言: 在线 / 签名 / 真实字段 / 白名单 / 现场对比(条数随 fleet 节点数伸缩)
 ```
 
 ## 为什么要接真实节点
