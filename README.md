@@ -592,8 +592,9 @@ CPU.
   `exec.submit`, leaves the task in `working`, and lazily advances it on `tasks/get`
   (`observe_delegate` polls `exec.status`). a2a stays the sole writer of task state; the
   real `spawn`/`exec`/`shell` lives on the executor side. The old host-level poller
-  (`a2a_worker.py`) is now marked legacy: it only advanced the long-removed
-  `batch.process`, scans 0 tasks by default, and is not wired into the default flow.
+  (`a2a_worker.py`) has been archived to `.cleaned/dead-code/` (removed from git
+  tracking, physical copy kept for rollback): it only advanced the long-removed
+  `batch.process` and now scans 0 tasks.
 - **`task.delegate` data flow (compliance note)**: after `working`, the task only carries
   the executor name + `job_id` + a generic error (no credentials or host paths are echoed;
   a 401 just says "SIDECAR_TOKEN not read"). The thing to watch is the terminal state:
