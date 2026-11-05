@@ -14,12 +14,18 @@
 > - 页面顶部有常驻提示，不可关闭——**截图传出去时提示必须还在**
 
 用 **lume**(服务端) + **lume-core**(语言与 `lib/peer.lume`) + **React** 搭的控制台，
-**直接调用两个真实运行的 lume 应用**：
+**直接调用多个真实运行的 lume 节点**(默认 7 个,`PEER_FLEET` 可覆盖):
 
 | 节点 | 项目 | 真实能力 |
 |---|---|---|
-| `crm` | [lume-crm](https://github.com/erishen/lume-crm) | `crm.stats`（客户/商机/管道金额）、`crm.pipeline`（阶段分布） |
-| `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | `scanner.meta`、`scanner.signals`（信号共振）、`scanner.picks`（选股） |
+| `crm` | [lume-crm](https://github.com/erishen/lume-crm) | `crm.stats`(客户/商机/管道金额)、`crm.pipeline`(阶段分布) |
+| `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | `scanner.meta`、`scanner.signals`(信号共振)、`scanner.picks`(选股) |
+
+上表两个是**业务主线**(客户经营:今天该联系哪个行业);另 5 个默认接入、只暴露
+只读快照/目录:`tsm-hub`(LLM 网关健康/用量)、`cicdkit`(CI/CD 知识/部署)、
+`lan`(局域网在线/流量)、`talentlens`(GitHub 人才信号)、`resolve-lume`(工作台能力
+目录 + `exec.*` 执行器)。25 个 Agent 工具覆盖这 7 个节点,能力清单见
+[docs/architecture.md](docs/architecture.md)。
 
 ## 跑起来需要什么
 
@@ -315,8 +321,9 @@ make fleet-verify
 
 ## 三个协议场景（自造节点）
 
-真实节点演示「能互访」，协议细节则由一对临时节点演示，默认在「场景」页，
-点一下就能看到一次完整交互里的每一跳：
+真实节点演示「能互访」，协议细节则由 `make verify` 起的一对**临时节点**演示
+（`verify.sh` 自动拉起 node-a/node-b，跑完即关）——断言覆盖一次完整交互里的
+每一跳：
 
 | 场景 | 演示的规范能力 | 看什么 |
 |---|---|---|
@@ -345,7 +352,7 @@ make fleet-verify
 | 发现 | `GET /.well-known/agent-card.json` | 标准 A2A 路径, 公开未认证。任何客户端不需要私有约定就能知道这个节点有什么能力 |
 | 调用 | `POST /a2a`(JSON-RPC) | `message/send` / `tasks/get` / `tasks/cancel`。返回完整 Task(状态 + artifacts + 轨迹) |
 | 直连 | `POST /peer/invoke`(HMAC 签名) | 局域网互信域的低开销通道, 签名覆盖 method + path + body |
-| 多跳 | `POST /peer/relay` | A→B→C 转发, 带跳数上限 |
+| 多跳(已退役) | `POST /peer/relay` | 端点保留但回 `410`(非 404), 提示改用 `/peer/invoke` —— 让老客户端知道「退役」而非「写错路径」 |
 
 两条通道(peer 私有 / A2A 标准)**共用同一个 `dispatch()`**，所以不会出现
 「card 里说有、点进去 404」这类两套口径的问题。
@@ -354,7 +361,7 @@ make fleet-verify
 
 ```
 make docker-up      # 构建 + 起两个容器
-make docker-verify  # 对容器里的两个节点跑 20 条断言
+make docker-verify  # 对容器里的两个节点跑 probe.lume 的端到端断言(在线 / 签名 / 白名单 / relay 退役 410)
 make docker-down    # 停掉
 ```
 
@@ -513,9 +520,14 @@ submitted ──▶ working ──▶ completed
 ## 安全模型
 
 ```
-sig = hmac_sha256(PEER_SHARED, node \n ts \n nonce \n scope)
+签名串: signing_string = node \n ts \n nonce \n scope
 GET  → scope = "GET "  + path
 POST → scope = "POST " + path + "\n" + body
+
+密钥(三选一, 优先级 ed25519 > derived > shared, 见 peer.lume key_mode()):
+  shared    key = PEER_SHARED                      (直给共享密钥, 最简单)
+  derived   key(node) = hmac_sha256(PEER_ROOT, "peer:" + node)   ← 本项目默认
+  ed25519   非对称: 每节点自持私钥, 注册表存公钥
 ```
 
 - 签名的**算法与拼接**完全沿用 `lib/peer.lume`，一个字都没改 —— 它已经出现在
