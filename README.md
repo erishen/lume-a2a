@@ -22,18 +22,24 @@ Built with **lume** (server) + **lume-core** (language and `lib/peer.lume`) + **
 console, it **directly calls multiple real running lume nodes** (7 by default,
 overridable via `PEER_FLEET`):
 
-| Node | Project | Real capabilities |
+| Node | Project | Role |
 |---|---|---|
-| `crm` | [lume-crm](https://github.com/erishen/lume-crm) | `crm.stats` (customers / opportunities / pipeline value), `crm.pipeline` (stage distribution) |
-| `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | `scanner.meta`, `scanner.signals` (signal resonance), `scanner.picks` (stock selection) |
+| `crm` | [lume-crm](https://github.com/erishen/lume-crm) | **Business mainline**: customers / opportunities / pipeline (`crm.stats`, `crm.pipeline`); counts only, no PII |
+| `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | **Business mainline**: sector movements / signal resonance (`scanner.meta`, `scanner.signals`, `scanner.picks`); no single-stock picks |
+| `tsm-hub` | `golang/tsm-hub` | read-only: LLM gateway health / usage / routing (`tsm.*`) |
+| `cicdkit` | `golang/cicdkit` | read-only: CI/CD knowledge / deployments / recent runs (`cicd.*`) |
+| `lan` | `lume/lume-lan` | read-only: LAN online devices / traffic / DNS (`lan.*`) |
+| `talentlens` | `lume/lume-talentlens` | read-only: GitHub talent signals / activity (`talent.*`) |
+| `resolve-lume` | `harness/resolve-lume` | capability catalog (`resolve.*`) + **executor** (`exec.submit`/`exec.status`, the target of `task.delegate`) |
 
-The two above are the **business mainline** (customer operations: "which
-industry should I contact today"); the other five default peers expose
-read-only snapshots/catalogs only: `tsm-hub` (LLM gateway health / usage),
-`cicdkit` (CI/CD knowledge / deployments), `lan` (LAN online / traffic),
-`talentlens` (GitHub talent signals), `resolve-lume` (workbench capability
-catalog + `exec.*` executor). The 25 agent tools cover all seven nodes; the
-full capability list is in [docs/architecture.md](docs/architecture.md).
+The first two are the **customer-operations** mainline (scanner gives sector
+movement × crm gives "how many customers in that industry are in follow-up"
+→ "which industry to contact today"); the four in the middle expose
+read-only snapshots/catalogs; `resolve-lume` is both a read-only catalog and
+the execution workbench that `task.delegate` borrows — a2a itself never
+executes, the hands stay on the resolve-lume side. The 25 agent tools cover
+all seven nodes; the full topology is in
+[docs/architecture.md](docs/architecture.md).
 
 ## What you need to run it
 
