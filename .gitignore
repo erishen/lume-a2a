@@ -46,11 +46,11 @@ lume-linux-*.tar.gz
 lume-linux-*.sha
 vendor/*.tar.gz
 
-# vendor/lume-core/: 由 make vendor / make bootstrap 填充(见 scripts/vendor_lume_core.sh)。
+# vendor/lume-core/: 由 make vendor / make bootstrap 填充(见 scripts/vendor_lume.sh)。
 #   lib/*.lume  入库 —— 解释器按路径读的 .lume 源码, 必须随仓走, 单独 clone 才能 import。
 #   bin/lume-core 不入库 —— 二进制体积大、无法 code review; 由 vendor 目标按需拉取/校验。
 #   .vendor-stamp 入库 —— 记录这份 vendor 来自哪个版本, 可查可复核。
-vendor/lume-core/bin/
+vendor/lume/bin/
 
 # 开原前检查/调试的一次性输出
 _leak_test.txt
