@@ -16,16 +16,20 @@
 用 **lume**(服务端) + **lume-core**(语言与 `lib/peer.lume`) + **React** 搭的控制台，
 **直接调用多个真实运行的 lume 节点**(默认 7 个,`PEER_FLEET` 可覆盖):
 
-| 节点 | 项目 | 真实能力 |
+| 节点 | 项目 | 定位 |
 |---|---|---|
-| `crm` | [lume-crm](https://github.com/erishen/lume-crm) | `crm.stats`(客户/商机/管道金额)、`crm.pipeline`(阶段分布) |
-| `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | `scanner.meta`、`scanner.signals`(信号共振)、`scanner.picks`(选股) |
+| `crm` | [lume-crm](https://github.com/erishen/lume-crm) | **业务主线**:客户/商机/管道(`crm.stats`、`crm.pipeline`),只给计数不给 PII |
+| `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | **业务主线**:行业动向/信号共振(`scanner.meta`、`scanner.signals`、`scanner.picks`),不下探个股 |
+| `tsm-hub` | `golang/tsm-hub` | 只读:LLM 网关健康/用量/路由(`tsm.*`) |
+| `cicdkit` | `golang/cicdkit` | 只读:CI/CD 知识/部署/最近运行(`cicd.*`) |
+| `lan` | `lume/lume-lan` | 只读:局域网在线设备/流量/DNS(`lan.*`) |
+| `talentlens` | `lume/lume-talentlens` | 只读:GitHub 人才信号/活跃度(`talent.*`) |
+| `resolve-lume` | `harness/resolve-lume` | 能力目录(`resolve.*`)+ **执行器**(`exec.submit`/`exec.status`,即 `task.delegate` 的落点) |
 
-上表两个是**业务主线**(客户经营:今天该联系哪个行业);另 5 个默认接入、只暴露
-只读快照/目录:`tsm-hub`(LLM 网关健康/用量)、`cicdkit`(CI/CD 知识/部署)、
-`lan`(局域网在线/流量)、`talentlens`(GitHub 人才信号)、`resolve-lume`(工作台能力
-目录 + `exec.*` 执行器)。25 个 Agent 工具覆盖这 7 个节点,能力清单见
-[docs/architecture.md](docs/architecture.md)。
+前两个是**客户经营**主线(scanner 给行业动向 × crm 给该行业在跟进客户数 →
+"今天该联系哪个行业");中间 4 个只暴露只读快照/目录;`resolve-lume` 既是
+只读目录、也是 `task.delegate` 借手的执行工作台(a2a 自己不动手,动手留在它侧)。
+25 个 Agent 工具覆盖这 7 个节点,完整拓扑见 [docs/architecture.md](docs/architecture.md)。
 
 ## 跑起来需要什么
 
