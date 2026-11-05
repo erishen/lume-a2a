@@ -19,12 +19,21 @@
 >   **must still be visible when a screenshot is shared**
 
 Built with **lume** (server) + **lume-core** (language and `lib/peer.lume`) + **React**
-console, it **directly calls two real running lume applications**:
+console, it **directly calls multiple real running lume nodes** (7 by default,
+overridable via `PEER_FLEET`):
 
 | Node | Project | Real capabilities |
 |---|---|---|
 | `crm` | [lume-crm](https://github.com/erishen/lume-crm) | `crm.stats` (customers / opportunities / pipeline value), `crm.pipeline` (stage distribution) |
 | `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | `scanner.meta`, `scanner.signals` (signal resonance), `scanner.picks` (stock selection) |
+
+The two above are the **business mainline** (customer operations: "which
+industry should I contact today"); the other five default peers expose
+read-only snapshots/catalogs only: `tsm-hub` (LLM gateway health / usage),
+`cicdkit` (CI/CD knowledge / deployments), `lan` (LAN online / traffic),
+`talentlens` (GitHub talent signals), `resolve-lume` (workbench capability
+catalog + `exec.*` executor). The 25 agent tools cover all seven nodes; the
+full capability list is in [docs/architecture.md](docs/architecture.md).
 
 ## What you need to run it
 
@@ -369,9 +378,10 @@ make fleet-verify
 
 ## Three protocol scenarios (self-made nodes)
 
-Real nodes demonstrate "can visit each other"; protocol details are demonstrated by a pair
-of temporary nodes, default on the "Scenarios" page — click once to see every hop of a
-complete interaction:
+Real nodes demonstrate "can visit each other"; protocol details are demonstrated by
+a pair of **temporary nodes** that `make verify` brings up automatically
+(`verify.sh` starts node-a/node-b, runs the assertions, then shuts them down)
+— assertions cover every hop of a complete interaction:
 
 | Scenario | Spec capability demonstrated | What to look at |
 |---|---|---|
@@ -406,7 +416,7 @@ or more round-trips**:
 | Discovery | `GET /.well-known/agent-card.json` | Standard A2A path, public & unauthenticated. Any client can learn this node's capabilities without private conventions |
 | Invoke | `POST /a2a` (JSON-RPC) | `message/send` / `tasks/get` / `tasks/cancel`. Returns the full Task (status + artifacts + trace) |
 | Direct | `POST /peer/invoke` (HMAC-signed) | Low-overhead channel for a LAN trust domain; signature covers method + path + body |
-| Multi-hop | `POST /peer/relay` | A→B→C forwarding, with hop limit |
+| Multi-hop (retired) | `POST /peer/relay` | Endpoint kept but returns `410` (not 404), pointing to `/peer/invoke` — so old clients learn "retired", not "path typo" |
 
 Both channels (peer-private / A2A-standard) **share the same `dispatch()`**, so there's no
 "it's in the card but 404 on click" two-sources-of-truth problem.
@@ -415,7 +425,7 @@ Both channels (peer-private / A2A-standard) **share the same `dispatch()`**, so 
 
 ```
 make docker-up      # build + start two containers
-make docker-verify  # run 20 assertions against the two nodes in containers
+make docker-verify  # run probe.lume's end-to-end assertions against the two containerized nodes (online / signing / whitelist / relay-410)
 make docker-down    # stop
 ```
 
@@ -593,9 +603,14 @@ CPU.
 ## Security model
 
 ```
-sig = hmac_sha256(PEER_SHARED, node \n ts \n nonce \n scope)
+Signing string: signing_string = node \n ts \n nonce \n scope
 GET  → scope = "GET "  + path
 POST → scope = "POST " + path + "\n" + body
+
+Key (pick one; priority ed25519 > derived > shared, see peer.lume key_mode()):
+  shared    key = PEER_SHARED                        (plain shared secret, simplest)
+  derived   key(node) = hmac_sha256(PEER_ROOT, "peer:" + node)   ← this project's default
+  ed25519   asymmetric: each node holds its own private key, registry stores public keys
 ```
 
 - The signature's **algorithm and concatenation** fully follow `lib/peer.lume`, not a single
