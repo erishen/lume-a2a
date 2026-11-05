@@ -26,11 +26,11 @@ overridable via `PEER_FLEET`):
 |---|---|---|
 | `crm` | [lume-crm](https://github.com/erishen/lume-crm) | **Business mainline**: customers / opportunities / pipeline (`crm.stats`, `crm.pipeline`); counts only, no PII |
 | `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | **Business mainline**: sector movements / signal resonance (`scanner.meta`, `scanner.signals`, `scanner.picks`); no single-stock picks |
-| `tsm-hub` | `golang/tsm-hub` | read-only: LLM gateway health / usage / routing (`tsm.*`) |
-| `cicdkit` | `golang/cicdkit` | read-only: CI/CD knowledge / deployments / recent runs (`cicd.*`) |
-| `lan` | `lume/lume-lan` | read-only: LAN online devices / traffic / DNS (`lan.*`) |
-| `talentlens` | `lume/lume-talentlens` | read-only: GitHub talent signals / activity (`talent.*`) |
-| `resolve-lume` | `harness/resolve-lume` | capability catalog (`resolve.*`) + **executor** (`exec.submit`/`exec.status`, the target of `task.delegate`) |
+| `tsm-hub` | [tsm-hub](https://github.com/erishen/tsm-hub) | read-only: LLM gateway health / usage / routing (`tsm.*`) |
+| `cicdkit` | [cicdkit](https://github.com/erishen/cicdkit) | read-only: CI/CD knowledge / deployments / recent runs (`cicd.*`) |
+| `lan` | [lume-lan](https://github.com/erishen/lume-lan) | read-only: LAN online devices / traffic / DNS (`lan.*`) |
+| `talentlens` | [lume-talentlens](https://github.com/erishen/lume-talentlens) | read-only: GitHub talent signals / activity (`talent.*`) |
+| `resolve-lume` | [resolve-lume](https://github.com/erishen/resolve-lume) | capability catalog (`resolve.*`) + **executor** (`exec.submit`/`exec.status`, the target of `task.delegate`) |
 
 The first two are the **customer-operations** mainline (scanner gives sector
 movement × crm gives "how many customers in that industry are in follow-up"
