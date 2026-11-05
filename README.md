@@ -602,19 +602,28 @@ POST → scope = "POST " + path + "\n" + body
 
 ## Capability list
 
+Same source as the "5 externally declared capabilities" table above (`src/catalog.lume` is the
+single source of truth):
+
 | Capability | Type | Purpose |
 |---|---|---|
-| `node.overview` | query | identity / signature mode / capability count / uptime |
-| `echo.roundtrip` | query | echo + length, verifies envelope integrity & latency |
-| `facts.aggregate` | compute | fetch the same fact from multiple peers and flag inconsistencies |
-| `relay.forward` | relay | forward to next hop, with hop limit |
+| `sector.movement` | query | industry-level movement (advancers/decliners, avg change, sample size), no individual stocks |
+| `customer.reach` | query | how many customers in an industry are followed (counts only, no PII) |
+| `entity.resolve` | query | resolve an entity by USCC / security code / alias, no fuzzy matching |
+| `task.delegate` | delegate | hand an execution job to an executor; task stays `working`, lazily advanced on `tasks/get` |
+| `node.capabilities` | query | self-check: identity, signature mode, capability list, entity index coverage |
+
+The 7 demo capabilities (`echo.roundtrip` / `facts.aggregate` / `relay.forward` /
+`node.overview`, etc.) were removed during consolidation (see "Deleted"); `/peer/relay`
+retired but kept as an endpoint returning `410`, and `report.compose` multi-turn completion
+remains as an **optional** probe assertion (`[SKIP]` when the capability is absent).
 
 Adding a capability only needs changes to `src/catalog.lume` + one branch in `src/a2a.lume`'s
 `dispatch()`; the panel and Agent Card follow automatically.
 
 ## Acceptance
 
-`make verify` actual output:
+`make verify` actual output (`scripts/probe.lume` assertions):
 
 ```
 1) Agent Card (public discovery)   card 200 / name / skills / supportedInterfaces
@@ -624,10 +633,16 @@ Adding a capability only needs changes to `src/catalog.lume` + one branch in `sr
 5) peer signed direct              invoke ok
 6) Wrong signature must be rejected   wrong sig → unauthorized
 7) Unknown tool → whitelist rejected   unknown tool
-8) Multi-hop relay A → B           completed / result from node-b
-9) Hop limit → rejected            hops-exceeded
-10) facts.aggregate both nodes consistent   reachable=2 / consistent
+8) Multi-hop relay (retired)       /peer/relay returns 410 + points to the new way
+9~10) Hop limit / facts.aggregate  self-made caps removed; treated as "optional", [SKIP] if absent
+11) Multi-turn completion (report.compose, optional)  if the cap exists, test 3 rounds; else [SKIP]
 ```
 
 Item 6 is deliberately added: only testing "correct signature passes" is testing nothing. A
 wrong signature must be rejected, or the verification logic isn't actually running.
+
+Item 8 is equally deliberate: after `/peer/relay` retired, the endpoint **is kept and
+returns 410** (not removed so it would 404); the assertion checks "it really is retired".
+Item 9/10/11 depend on self-made capabilities that were deleted during consolidation; the
+script treats them as **optional** — `[SKIP]` when absent, rather than recording a false
+failure, which would undermine the whole acceptance run's credibility.

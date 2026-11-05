@@ -525,19 +525,26 @@ POST → scope = "POST " + path + "\n" + body
 
 ## 能力一览
 
+与上文「对外声明的 5 个能力」同源（`src/catalog.lume` 是唯一事实源）：
+
 | 能力 | 类型 | 作用 |
 |---|---|---|
-| `node.overview` | query | 身份 / 签名模式 / 能力数 / uptime |
-| `echo.roundtrip` | query | 回显 + 长度, 验证信封完整性与时延 |
-| `facts.aggregate` | compute | 向多个对端取同一事实并标出不一致 |
-| `relay.forward` | relay | 转发到下一跳, 带 hops 上限 |
+| `sector.movement` | query | 行业级动向（涨跌家数、平均涨跌、样本量），不下探个股 |
+| `customer.reach` | query | 某行业有多少客户在跟进（只有计数，无 PII） |
+| `entity.resolve` | query | 按 USCC / 证券代码 / 别名解析实体，不做模糊匹配 |
+| `task.delegate` | delegate | 把执行类 job 派给 executor，任务停 `working`、`tasks/get` 懒推进 |
+| `node.capabilities` | query | 自检：身份、签名模式、能力清单、实体索引覆盖 |
+
+`echo.roundtrip` / `facts.aggregate` / `relay.forward` / `node.overview` 等 7 个演示
+能力已在收敛时删除（见「已删除」）；`/peer/relay` 退役后保留端点并回 `410`，
+`report.compose` 多轮补全仍作为**可选**断言保留在 probe（能力不在则 `[SKIP]`）。
 
 新增能力只需改 `src/catalog.lume` + `src/a2a.lume` 的 `dispatch()` 一处分支，
 面板与 Agent Card 会自动跟上。
 
 ## 验收
 
-`make verify` 实际输出：
+`make verify` 实际输出（`scripts/probe.lume` 的断言）：
 
 ```
 1) Agent Card(公开发现)        card 200 / name / skills / supportedInterfaces
@@ -547,10 +554,15 @@ POST → scope = "POST " + path + "\n" + body
 5) peer 签名直连               invoke ok
 6) 错签必须被拒                错签 → unauthorized
 7) 未知工具 → 白名单拒绝         unknown tool
-8) 多跳 relay A → B            completed / 结果来自 node-b
-9) 跳数超限 → rejected          hops-exceeded
-10) facts.aggregate 双节点一致   reachable=2 / consistent
+8) 多跳 relay(已退役)          /peer/relay 回 410 + 指向新方式
+9~10) 跳数超限 / facts.aggregate  自造能力已删, 按「可选」处理, 不存在则 [SKIP]
+11) 多轮补全(report.compose, 可选)  能力在则测 3 轮补参, 不在则 [SKIP]
 ```
 
 第 6 条是刻意加的：只测"对的签名能过"，等于没测签名。错签必须被拒，
 才说明验签逻辑真的在跑。
+
+第 8 条同样刻意：`/peer/relay` 退役后**保留端点回 410**（不是删路由让它 404），
+断言的是"它确实退役了" —— 若把 410 当成"通过"，就掩盖了文档与实际行为的不一致。
+第 9/10/11 条依赖的自造能力已随收敛删除，脚本按**可选**处理：能力不存在就 `[SKIP]`，
+而不是记一条假失败 —— 假失败会让整条验收失去可信度。
