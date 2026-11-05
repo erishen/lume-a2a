@@ -1,4 +1,4 @@
-import "../../lume-core/lib/peer.lume" as core_peer;
+import "../vendor/lume-core/lib/peer.lume" as core_peer;
 
 // ══════════════════════════════════════════════════════════════════════
 // 演示场景 —— peer 之间真正「协作」才看得出 A2A 的价值

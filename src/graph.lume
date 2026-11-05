@@ -26,7 +26,7 @@
 //
 // 这跟"做个模糊匹配器"的差别很大: 前者错了能查到是哪条别名配的,
 // 后者错了只能看到一个score。
-import "../../lume-core/lib/peer.lume" as peer;
+import "../vendor/lume-core/lib/peer.lume" as peer;
 import "entity.lume" as ent;
 
 let index_path = ".data/entity-index.json";

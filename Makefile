@@ -11,7 +11,9 @@
 # 本机自定义值放 .env(已 gitignore); 公开默认全部用通用示例。
 -include .env
 
-LUME   ?= ../lume/bin/lume
+# 运行时二进制 + lume-core 库都来自仓内 vendor/lume-core/(可复现、单独 clone 直接可跑),
+# 不再依赖兄弟 checkout 的 ../lume 或 ../lume-core。make bootstrap 可刷新到 pinned 版本。
+LUME   ?= vendor/lume-core/bin/lume-core
 PORT_A ?= 18190
 PORT_B ?= 18191
 SHARED ?= dev-secret
@@ -24,6 +26,23 @@ TSC     := ./node_modules/.bin/tsc
 
 default: dev
 
+# ── vendor: 让 a2a 自带解释器 + lume-core 库, 不再依赖兄弟 checkout ──
+#
+# vendor/lume-core/{bin,lumelib}: 由 scripts/vendor_lume_core.sh 填充。
+#   - monorepo 开发: 取自 ../lume-core(快、离线、随手改了即时生效)
+#   - 单独 clone:    取自 GitHub pinned release($LUME_CORE_VERSION, 默认 v0.13.0)
+# 二进制体积 ~500KB, 且 lib 是 .lume 源码(解释器按路径读), 所以 bin/ 不入库、
+# lib/ 入库 —— 见 .gitignore 的 vendor/lume-core/bin/ 规则。
+#
+# 下面是"确保在场"(幂等): 已在场且能 check 就跳过, 缺失/不匹配才重新拉。
+vendor:
+	@bash scripts/vendor_lume_core.sh --check >/dev/null 2>&1 \
+		|| bash scripts/vendor_lume_core.sh
+
+# 强制刷新(本地 checkout 改了、或想钉到另一个 pinned release 时用):
+bootstrap:
+	@bash scripts/vendor_lume_core.sh
+
 install:
 	@if [ ! -e node_modules ]; then ln -s ../lume/frontend/node_modules node_modules; fi
 	@echo "✔ node_modules 就绪"
@@ -34,7 +53,7 @@ build: install
 	@$(ESBUILD) src/ui/app.css --minify --outfile=www/app.css
 	@echo "✔ www/app.js www/app.css"
 
-check:
+check: vendor
 	@$(LUME) --check node.lume
 	@$(LUME) --check src/a2a.lume
 	@$(LUME) --check src/agent.lume
@@ -50,7 +69,7 @@ check:
 
 # 两个节点同源伺服: 打开 http://127.0.0.1:$(PORT_A) 就是完整控制台,
 # 「对端」填 http://127.0.0.1:$(PORT_B) 即可跨节点调用。
-dev: install
+dev: install vendor
 	@echo "▶ node-a :$(PORT_A)  node-b :$(PORT_B)"
 	@echo "  控制台 http://127.0.0.1:$(PORT_A)"
 	@PEER_SHARED=$(SHARED) PEER_NAME=node-a PEER_PORT=$(PORT_A) $(LUME) --watch node.lume & \
@@ -60,7 +79,7 @@ dev: install
 	 wait
 
 # 单项启动(调试某一侧时用)
-serve-a:
+serve-a: vendor
 	@PEER_SHARED=$(SHARED) PEER_NAME=node-a PEER_PORT=$(PORT_A) $(LUME) --watch node.lume
 
 serve-b:

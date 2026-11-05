@@ -28,32 +28,29 @@ console, it **directly calls two real running lume applications**:
 
 ## What you need to run it
 
-A one-line Docker command (`make docker-up`) needs only this machine and `.env` — no need
-to clone other repos first. The `lume` binary and `lume-core/lib` are fetched by version
-from GitHub releases.
+**A single clone of this repo is enough** — no sibling repos required:
 
-**But local development (`make dev` / `make check`) requires sibling directories**, because
-the source uses relative imports (`../lume-core/lib/peer.lume`), and the `Makefile`'s
-`LUME` defaults to `../lume/bin/lume`:
+- The `lume-core` `lib/*.lume` (source the interpreter imports by path) is vendored at
+  `vendor/lume-core/lib/`, which `.gitignore` lets into the repo.
+- The binary `vendor/lume-core/bin/lume-core` is produced by `make vendor` /
+  `make bootstrap` — when `../lume-core` is present it symlinks to it (fast, offline,
+  live edits apply); otherwise it's pulled from the pinned GitHub release. The binary is
+  not committed (large, unreviewable); the first `make dev` fills it in.
 
-```
-work/lume/
-├── lume/          # language & runtime (provides bin/lume)
-├── lume-core/     # shared modules like lib/peer.lume
-├── lume-crm/      # real node being called (peer port 18102)
-├── lume-scanner/  # real node being called (peer port 18103)
-└── lume-a2a/      # this project
-```
+The source imports now use an in-repo relative path `vendor/lume-core/lib/peer.lume`
+(not the old cross-repo `../lume-core/lib/...`), and `Makefile`'s `LUME` defaults to
+`vendor/lume-core/bin/lume-core`. So `make dev` / `make check` work with **only this
+repository**.
 
-```bash
-git clone https://github.com/erishen/lume        ../lume
-git clone https://github.com/erishen/lume-core   ../lume-core
-git clone https://github.com/erishen/lume-crm    ../lume-crm
-git clone https://github.com/erishen/lume-scanner ../lume-scanner
-```
+**Optional**: a dev machine that has `../lume-core` (monorepo) will automatically prefer
+symlinking it, but the lib is still sourced from a pinned tag (`LUME_CORE_TAG`, default
+`v0.13.0`) rather than drifting with the working tree.
 
-Missing any one of them, `make check` will report `cannot resolve import` or fail to find
-`bin/lume` — that is telling you a directory is missing, not that the code is broken.
+The one-line Docker command (`make docker-up`) is likewise self-contained — both the binary
+and `lume-core/lib` are fetched by version from GitHub releases.
+
+The pinned versions are recorded in `.vendor-stamp` (binary + lib tag); refresh with
+`make bootstrap`, force a release with `make bootstrap LUME_CORE_VERSION=...`.
 
 ## What this project does
 
@@ -433,9 +430,9 @@ Three things that must be handled explicitly, or you will trip:
    `vendor/` holds the source-built artifact (including the TLS warm-up fix); see
    `vendor/.lume-build`.
 
-`lume-core/lib` is placed at the **root** `/lume-core/lib` in the image: the source writes
-`../lume-core/lib/peer.lume`, which resolves there from `/app`. Flattening it to
-`/app/lume-core` gives `cannot resolve import`.
+`lume-core/lib` is placed at `/app/vendor/lume-core/lib` in the image: the source writes
+`vendor/lume-core/lib/peer.lume`, which resolves there from the `/app` CWD. This matches the
+local vendored path, so container and local no longer diverge.
 
 ## "Ask Agent" page: pure lume, no extra process
 
@@ -513,7 +510,7 @@ scripts/check_public.lume  pre-open-source gate: no real credentials in the repo
 scripts/seed_crm.lume      add demo customers to CRM (idempotent)
 ```
 
-Signing/verifying/one-shot requests all reuse **`../lume-core/lib/peer.lume`** — no copy,
+Signing/verifying/one-shot requests all reuse **`lume-core/lib/peer.lume`** (now vendored into the repo at `vendor/lume-core/lib/`) — no copy,
 because two implementations will always drift, and drift shows up as "one side passes, one
 side 401."
 

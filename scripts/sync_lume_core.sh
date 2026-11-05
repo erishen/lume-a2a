@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # sync_lume_core.sh —— 把 ../lume-core/lib 同步进本项目的 .runtime/，并校验
 #
+# ⚠️ [已取代] 本脚本描述的是旧的「跨仓 import + .runtime 副本」机制。
+# 现在源码 import 已改为仓内 vendor/lume-core/lib/peer.lume,主路径是
+# scripts/vendor_lume_core.sh + `make vendor` / `make bootstrap`。
+# 本文件保留仅供参考, 不再被 Makefile 调用。
+#
 # ══ 为什么需要这个脚本 ════════════════════════════════════════════════════
 # Docker 不允许 COPY ../（构建上下文之外），而 lume 应用源码里写的是
 #

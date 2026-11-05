@@ -17,7 +17,7 @@
 //     unknown peer 'lume-a2a' (not in registry)
 // 这是身份可信层在起作用(防止拿自己的密钥冒充别人), 不是 bug。
 // 所以两侧的 .data/peers-identity.json 需要登记本节点 —— 见 README「接入真实节点」。
-import "../../lume-core/lib/peer.lume" as peer;
+import "../vendor/lume-core/lib/peer.lume" as peer;
 import "trace.lume" as trace;
 import "entity.lume" as ent;
 

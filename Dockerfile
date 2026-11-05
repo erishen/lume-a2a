@@ -87,12 +87,11 @@ RUN set -eux; \
 
 WORKDIR /app
 
-# 布局必须与源码里的相对路径一致(容器 CWD=/app):
-#   docroot = "./www"                 → /app/www
-#   import "src/a2a.lume"             → /app/src
-#   import "../lume-core/lib/peer.lume" → /lume-core/lib  (必须在根目录!)
-# 最后一条最容易漏: 平铺到 /app/lume-core 会让 import 解析失败, 而报错文案是
-# "cannot resolve import", 看起来像文件没拷进去。
+# 布局必须与源码里的相对路径一致(容器 CWD=/app, import 相对所在文件目录解析):
+#   docroot = "./www"                  → /app/www
+#   import "src/a2a.lume"              → /app/src
+#   import "vendor/lume-core/lib/peer.lume" → /app/vendor/lume-core/lib
+#   (node.lume 在 /app, 相对 /app 解析; src/*.lume 在 /app/src, 用 ../vendor 回到 /app)
 # 注意: scripts/ **不进镜像**。那是宿主侧的开发与验收工具
 # (probe/seed/check_public), 与运行时无关。
 COPY node.lume ./
@@ -101,7 +100,8 @@ COPY www/ ./www/
 
 # ── lume-core/lib: 从 release 取, 不复制源码树 ─────────────────────────
 # peer.lume 等 10 个模块是 **.lume 源码**, 不编进二进制 —— 解释器在
-# `import` 时按路径读。所以它们必须作为文件出现在 /lume-core/lib。
+# `import` 时按路径读。所以它们必须作为文件出现在 /app/vendor/lume-core/lib
+# (与上面源码的 import "vendor/lume-core/lib/peer.lume" 对齐)。
 #
 # 以前是从宿主的 ../lume-core/lib 复制进 .runtime/ 再 COPY 进来。问题是
 # 那份副本没有任何版本标记, lume-core 更新后它不会自己变 —— 镜像里放着
@@ -109,8 +109,11 @@ COPY www/ ./www/
 #   module 'peer' has no export 'config_warnings'
 # 指向调用点, 指向不到那份旧文件。
 #
-# 现在按版本从 release 取(v0.12.2 起发布包带 lib/), 版本可查、可复现。
+# 现在按版本从 release 取, 版本可查、可复现。
 # 校验 sha256: 下载被截断时 build 会失败, 而不是装进半份源码。
+# 注意: 容器实际跑的二进制是上面的 lume 静态包(0.12.x), 不是 lume-core release 的
+# 二进制 —— 这里只取它的 lib/*.lume。所以 LUME_CORE_VERSION 要跟静态包二进制
+# 保持同代(原来能跑的就是 v0.12.1), 别乱提, 提了会二进制/库错配。
 ARG LUME_CORE_VERSION=v0.12.1
 ARG LUME_CORE_REPO=erishen/lume-core
 # TARGETARCH 是 amd64|arm64, 发布资产命名是 x64|arm64 —— 需要转一次。
@@ -127,9 +130,9 @@ RUN set -eux; \
     curl -fsSL --retry 3 -o /tmp/core.sha256 "${base}/${asset}.sha256"; \
     (cd /tmp && sed "s|${asset}.tar.gz|core.tar.gz|" core.sha256 | sha256sum -c -); \
     mkdir -p /tmp/core && tar -xzf /tmp/core.tar.gz -C /tmp/core; \
-    mkdir -p /lume-core; \
-    cp -r "/tmp/core/${asset}/lib" /lume-core/lib; \
-    test -f /lume-core/lib/peer.lume; \
+    mkdir -p /app/vendor/lume-core; \
+    cp -r "/tmp/core/${asset}/lib" /app/vendor/lume-core/lib; \
+    test -f /app/vendor/lume-core/lib/peer.lume; \
     rm -rf /tmp/core /tmp/core.tar.gz /tmp/core.sha256
 
 # 任务文件按节点名分目录, 写在 /app/.data 下 —— 声明成卷, 容器重建不丢任务。

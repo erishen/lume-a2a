@@ -15,7 +15,7 @@
 // 任务分布在多个节点上, 前端要能「沿着 trace 看它去了哪」。状态放文件
 // (.data/a2a-tasks/<id>.json) 而不是进程内存: workers=2 时内存是两份,
 // 而且重启即丢 —— 演示节点重启后任务还挂在 submitted, 是最容易被当成 bug 的现象。
-import "../../lume-core/lib/peer.lume" as peer;
+import "../vendor/lume-core/lib/peer.lume" as peer;
 import "catalog.lume" as catalog;
 import "proto_encode.lume" as enc;
 import "graph.lume" as graph;

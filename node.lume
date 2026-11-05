@@ -2,7 +2,7 @@
 //
 // 起法:
 //   PEER_SHARED=<共享密钥> PEER_NAME=node-a PEER_PORT=18190 \
-//     ../lume/bin/lume node.lume
+//     make dev        # 或: vendor/lume-core/bin/lume-core node.lume
 //
 // 端点:
 //   GET  /                         React 控制台(www/)
@@ -17,7 +17,7 @@
 // 两套接口并存的原因见 README「双协议」: peer 这套是签名直连(局域网、
 // 低延迟、无 JSON-RPC 壳), A2A 那套是标准发现/调用(任何客户端可用)。
 // 它们共用同一个 dispatch(), 所以行为不会出现两套口径。
-import "../lume-core/lib/peer.lume" as peer;
+import "vendor/lume-core/lib/peer.lume" as peer;
 import "src/a2a.lume" as a2a;
 import "src/agent.lume" as agent;
 import "src/catalog.lume" as catalog;
