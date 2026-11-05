@@ -61,6 +61,9 @@ The one-line Docker command (`make docker-up`) is likewise self-contained — th
 fetched by version from GitHub releases, with the lib landing at
 `/app/vendor/lume-core/lib` to match the local vendored path.
 
+> Architecture and module layout: [docs/architecture.md](docs/architecture.md)
+> (topology, module table, task state machine, security model, deliberate boundaries).
+
 ## What this project does
 
 **Which industry's customers should be contacted today, and what the reason is.**
