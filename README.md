@@ -96,7 +96,7 @@ Early versions piled up 7 demo capabilities (echo / aggregate / relay / plan / r
 batch) and two business chains just to get the protocol working. The consolidation did
 subtraction: **keep only what it actually does.**
 
-**4 externally declared capabilities** (Agent Card and `/api/capabilities` share one source):
+**5 externally declared capabilities** (Agent Card and `/api/capabilities` share one source):
 
 | Capability | Purpose | Boundary |
 |---|---|---|
@@ -104,15 +104,19 @@ subtraction: **keep only what it actually does.**
 | `customer.reach` | How many customers in an industry are being followed | Counts only, no names/emails/phones |
 | `entity.resolve` | Resolve an entity by USCC / security code / alias | No fuzzy matching |
 | `node.capabilities` | Self-check: identity, capabilities, index coverage | — |
+| `task.delegate` | Hand an execution job to an executor (default: resolve-lume's sidecar); task stays `working`, lazily advanced on `tasks/get` | a2a only records task state; real `spawn`/`exec` stays on the executor side |
 
 **Pages:**
 
 | Page | Question it answers |
 |---|---|
+| **Ask Agent** | One question across nodes — it decides what to look up and answers from the combined data |
 | **Customer outreach** | Which industry's customers to contact today, and why |
-| **A2A negotiation** | Two agents each holding constraints — how to negotiate a feasible solution |
 | **Entity alignment** | USCC as the entity primary key — current coverage, where the gaps are |
-| **What is this / real nodes / node interfaces** | Background and self-check |
+| **A2A negotiation** | Two agents each holding constraints — how to negotiate a feasible solution |
+| **Agent process** | What actually happened between nodes (fleet trace, including failures and empty returns) |
+| **Tasks** | Where delegated tasks (`task.delegate`) stand: `working` tasks are re-checked against the executor before terminal state is shown; cancellable |
+| **Top bar / footer** | Node identity, peer online status, capability list, Agent Card — reference info, not worth a page each |
 
 **Deleted** (files kept but removed from build & routing):
 
