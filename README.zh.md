@@ -509,8 +509,8 @@ submitted ──▶ working ──▶ completed
   把 job 经 `exec.submit` 递给 executor（默认 resolve-lume 的 sidecar `/api/jobs`），
   任务停 `working`；`tasks/get` 时 `observe_delegate` 懒推进（查 `exec.status` 落终态）。
   a2a 仍是任务态唯一写者，真正的 `spawn`/`exec`/`shell` 留在 executor 侧。
-  旧的宿主级 poller（`a2a_worker.py`）已标 legacy：它只推早已移除的 `batch.process`，
-  现默认扫到 0 个任务，不接默认流程。
+  旧的宿主级 poller（`a2a_worker.py`）已归档到 `.cleaned/dead-code/`（git 跟踪删除、
+  物理留档可回滚）：它只推早已移除的 `batch.process`，现扫到 0 个任务。
 - **`task.delegate` 的数据流向（合规口径）**：`working` 后任务里只回传
   executor 名 + `job_id` + 泛化错误（不回显任何凭据/宿主路径，401 只提示
   "未读到 SIDECAR_TOKEN"）。真正要留意的是终态：`observe_delegate` 落

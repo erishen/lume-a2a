@@ -128,18 +128,10 @@ docker-verify:
 	@PEER_NAME=node-a PEER_SHARED=dev-secret \
 	 $(LUME) scripts/probe.lume $(DOCKER_A) $(DOCKER_B) dev-secret node-b:18190 node-a:18190
 
-# [LEGACY 兜底] 旧长任务 poller。默认不启用 —— 它只推 batch.process,
-# 而该能力已在收敛时移除, 现在扫到 0 个任务。长任务新路线是 executor 委派:
+# 旧长任务 poller(a2a_worker.py)已归档到 .cleaned/dead-code/(git 跟踪删除, 物理留档)。
+# 它只推早已移除的 batch.process, 现扫到 0 个任务。长任务走 executor 委派:
 #   task.delegate → resolve-lume 的 exec.submit(sidecar /api/jobs)→ 任务停 working
 #   tasks/get     → a2a.observe_delegate 懒推进(查 exec.status 落终态)
-# 下面两个目标仅当你手动重新登记出 batch.process 任务时才可能推进到东西。
-worker:
-	@echo "⚠️  legacy poller: 只推 batch.process(已移除), 正常情况下推进 0 个。长任务请走 task.delegate。"; \
-	"$(BOX_PY)" scripts/a2a_worker.py --dir data --loop
-
-worker-once:
-	@echo "⚠️  legacy poller: 只推 batch.process(已移除), 正常情况下推进 0 个。长任务请走 task.delegate。"; \
-	"$(BOX_PY)" scripts/a2a_worker.py --dir data --once
 
 # ── 真实节点(crm / scanner) ──────────────────────────────────────────
 # 这两个是已经跑着的真实项目, 各自的 peer 服务在 18102 / 18103。
