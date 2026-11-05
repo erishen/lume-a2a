@@ -67,7 +67,10 @@ export function TasksPanel(): React.ReactElement {
     const payload = t.metadata?.payload;
     const isDelegate = cap === "task.delegate" && !!payload?.executor;
     const answer = artifactText(t);
-    const noteMsg = (t.status.message && (t.status.message as { parts?: { text?: string }[] }).parts?.[0]?.text) || "";
+    // status.message 在协议里是 unknown: 安全断言成已知形状取第一个 text part,
+    // 保证 noteMsg 是纯 string —— `unknown && x` 会被 TS 塌成 {} | string, JSX 报错。
+    const noteMsg =
+      ((t.status.message as { parts?: { text?: string }[] } | undefined)?.parts?.[0]?.text) ?? "";
     return (
       <li key={t.id} className={isDelegate ? "is-delegate" : ""}>
         <div className="row">
