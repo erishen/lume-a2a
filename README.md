@@ -77,7 +77,7 @@ fetched by version from GitHub releases, with the lib landing at
 `/app/vendor/lume-core/lib` to match the local vendored path.
 
 > Architecture and module layout: [docs/architecture.md](docs/architecture.md)
-> (topology, module table, task state machine, security model, deliberate boundaries).
+> (topology, module table, A2A protocol surface (agent-card / message-send / task lifecycle), task state machine, security model, deliberate boundaries).
 
 ## What this project does
 

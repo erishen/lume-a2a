@@ -59,7 +59,7 @@ Docker 一条命令(`make docker-up`)同样不依赖兄弟仓 —— 二进制(f
 `v0.12.2` 静态包)与共享库(`lume-core` `v0.12.1`)都按版本从 GitHub release 取,
 lib 落点 `/app/vendor/lume-core/lib` 与本地 vendored 路径一致。
 
-> 架构与模块分工见 [docs/architecture.md](docs/architecture.md)(拓扑、模块表、任务状态机、安全模型、刻意保留的边界)。
+> 架构与模块分工见 [docs/architecture.md](docs/architecture.md)(拓扑、模块表、A2A 协议面(agent-card / message-send / 任务生命周期)、任务状态机、安全模型、刻意保留的边界)。
 
 ## 这个项目干什么
 
