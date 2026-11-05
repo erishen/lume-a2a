@@ -30,27 +30,36 @@ console, it **directly calls two real running lume applications**:
 
 **A single clone of this repo is enough** — no sibling repos required:
 
-- The `lume-core` `lib/*.lume` (source the interpreter imports by path) is vendored at
-  `vendor/lume-core/lib/`, which `.gitignore` lets into the repo.
-- The binary `vendor/lume-core/bin/lume-core` is produced by `make vendor` /
-  `make bootstrap` — when `../lume-core` is present it symlinks to it (fast, offline,
-  live edits apply); otherwise it's pulled from the pinned GitHub release. The binary is
-  not committed (large, unreviewable); the first `make dev` fills it in.
+- The **binary** `vendor/lume/bin/lume` — the framework distribution (agent framework
+  + RSI/quant builtins + llm-router) — is filled in by `make vendor` /
+  `make bootstrap` (via `scripts/vendor_lume.sh`): when `../lume` is present it
+  **symlinks** to it (fast, offline, live edits apply); otherwise it's pulled from
+  the pinned GitHub release (`erishen/lume`, default `v0.12.2`). The binary is not
+  committed (`.gitignore` blocks `vendor/lume/bin/`; large, unreviewable) — the first
+  `make dev` fills it in.
+- The **shared lib** `vendor/lume-core/lib/*.lume` (source the interpreter imports
+  by path) is committed; the local branch takes the `../lume-core` working tree, a
+  standalone clone pulls the pinned `erishen/lume-core` release (default `v0.12.1`,
+  same generation as the binary).
 
 The source imports now use an in-repo relative path `vendor/lume-core/lib/peer.lume`
 (not the old cross-repo `../lume-core/lib/...`), and `Makefile`'s `LUME` defaults to
-`vendor/lume-core/bin/lume-core`. So `make dev` / `make check` work with **only this
-repository**.
+`vendor/lume/bin/lume`. So `make dev` / `make check` work with **only this repo**.
 
-**Optional**: a dev machine that has `../lume-core` (monorepo) will automatically prefer
-symlinking it, but the lib is still sourced from a pinned tag (`LUME_CORE_TAG`, default
-`v0.13.0`) rather than drifting with the working tree.
+> ⚠️ The binary must be the **framework** build (`../lume/bin/lume`), **not** the
+> language core (`../lume-core/bin/lume-core`): business builtins (`rsi_cutler`,
+> the `any` type, the agent framework) only exist in the framework — running
+> `--check` with the language core silently under-reports. The vendor script is laid
+> out accordingly.
 
-The one-line Docker command (`make docker-up`) is likewise self-contained — both the binary
-and `lume-core/lib` are fetched by version from GitHub releases.
+The pinned versions are recorded in `vendor/.vendor-stamp` (binary + lib source);
+refresh with `make bootstrap`, or pin to a specific release with
+`make bootstrap LUME_VERSION=... LUME_CORE_TAG=...`.
 
-The pinned versions are recorded in `.vendor-stamp` (binary + lib tag); refresh with
-`make bootstrap`, force a release with `make bootstrap LUME_CORE_VERSION=...`.
+The one-line Docker command (`make docker-up`) is likewise self-contained — the binary
+(framework `v0.12.2` static build) and the shared lib (`lume-core` `v0.12.1`) are
+fetched by version from GitHub releases, with the lib landing at
+`/app/vendor/lume-core/lib` to match the local vendored path.
 
 ## What this project does
 
@@ -424,11 +433,11 @@ Three things that must be handled explicitly, or you will trip:
 2. **Host ports can't be used as inter-node addresses.** The host's `127.0.0.1:10191` from
    node-a's perspective is itself. So `probe.py` takes the "node-internal view" addresses as
    arguments 4/5 (`make docker-verify` already passes `node-b:18190 node-a:18190`).
-3. **The binary must come from source build, not the v0.11.0 release package.** The release
-   lacks `ed25519_pubkey`, which `lume-core/lib/identity.lume` calls at module level — the
+3. **The binary version must match the newer `lume-core/lib`.** Early releases (≤v0.11)
+   lack `ed25519_pubkey`, which `lume-core/lib/identity.lume` calls at module level — the
    container won't start, reporting `undefined variable 'ed25519_pubkey'`, repeatedly.
-   `vendor/` holds the source-built artifact (including the TLS warm-up fix); see
-   `vendor/.lume-build`.
+   `vendor/` holds the v0.12.2 static binary (built-in TLS warm-up fix); the version
+   stamp is at `vendor/.lume-version`, refresh with `make bootstrap LUME_VERSION=...`.
 
 `lume-core/lib` is placed at `/app/vendor/lume-core/lib` in the image: the source writes
 `vendor/lume-core/lib/peer.lume`, which resolves there from the `/app` CWD. This matches the
