@@ -20,11 +20,11 @@
 |---|---|---|
 | `crm` | [lume-crm](https://github.com/erishen/lume-crm) | **业务主线**:客户/商机/管道(`crm.stats`、`crm.pipeline`),只给计数不给 PII |
 | `scanner` | [lume-scanner](https://github.com/erishen/lume-scanner) | **业务主线**:行业动向/信号共振(`scanner.meta`、`scanner.signals`、`scanner.picks`),不下探个股 |
-| `tsm-hub` | `golang/tsm-hub` | 只读:LLM 网关健康/用量/路由(`tsm.*`) |
-| `cicdkit` | `golang/cicdkit` | 只读:CI/CD 知识/部署/最近运行(`cicd.*`) |
-| `lan` | `lume/lume-lan` | 只读:局域网在线设备/流量/DNS(`lan.*`) |
-| `talentlens` | `lume/lume-talentlens` | 只读:GitHub 人才信号/活跃度(`talent.*`) |
-| `resolve-lume` | `harness/resolve-lume` | 能力目录(`resolve.*`)+ **执行器**(`exec.submit`/`exec.status`,即 `task.delegate` 的落点) |
+| `tsm-hub` | [tsm-hub](https://github.com/erishen/tsm-hub) | 只读:LLM 网关健康/用量/路由(`tsm.*`) |
+| `cicdkit` | [cicdkit](https://github.com/erishen/cicdkit) | 只读:CI/CD 知识/部署/最近运行(`cicd.*`) |
+| `lan` | [lume-lan](https://github.com/erishen/lume-lan) | 只读:局域网在线设备/流量/DNS(`lan.*`) |
+| `talentlens` | [lume-talentlens](https://github.com/erishen/lume-talentlens) | 只读:GitHub 人才信号/活跃度(`talent.*`) |
+| `resolve-lume` | [resolve-lume](https://github.com/erishen/resolve-lume) | 能力目录(`resolve.*`)+ **执行器**(`exec.submit`/`exec.status`,即 `task.delegate` 的落点) |
 
 前两个是**客户经营**主线(scanner 给行业动向 × crm 给该行业在跟进客户数 →
 "今天该联系哪个行业");中间 4 个只暴露只读快照/目录;`resolve-lume` 既是
