@@ -35,6 +35,7 @@ default: dev
 # lib/ 入库 —— 见 .gitignore 的 vendor/lume-core/bin/ 规则。
 #
 # 下面是"确保在场"(幂等): 已在场且能 check 就跳过, 缺失/不匹配才重新拉。
+.PHONY: vendor bootstrap
 vendor:
 	@bash scripts/vendor_lume.sh --check >/dev/null 2>&1 \
 		|| bash scripts/vendor_lume.sh
