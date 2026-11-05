@@ -18,7 +18,7 @@ cd "$HERE"
 PORT_A="${1:-18190}"
 PORT_B="${2:-18191}"
 SHARED="verify-secret"
-LUME="${LUME:-vendor/lume-core/bin/lume-core}"
+LUME="${LUME:-vendor/lume/bin/lume}"
 LOG_A="$(mktemp -t a2a-a)"
 LOG_B="$(mktemp -t a2a-b)"
 PIDS=()
