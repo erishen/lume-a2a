@@ -13,7 +13,7 @@
 
 # 运行时二进制 + lume-core 库都来自仓内 vendor/lume-core/(可复现、单独 clone 直接可跑),
 # 不再依赖兄弟 checkout 的 ../lume 或 ../lume-core。make bootstrap 可刷新到 pinned 版本。
-LUME   ?= vendor/lume-core/bin/lume-core
+LUME   ?= vendor/lume/bin/lume
 PORT_A ?= 18190
 PORT_B ?= 18191
 SHARED ?= dev-secret
@@ -28,7 +28,7 @@ default: dev
 
 # ── vendor: 让 a2a 自带解释器 + lume-core 库, 不再依赖兄弟 checkout ──
 #
-# vendor/lume-core/{bin,lumelib}: 由 scripts/vendor_lume_core.sh 填充。
+# vendor/lume-core/{bin,lumelib}: 由 scripts/vendor_lume.sh 填充。
 #   - monorepo 开发: 取自 ../lume-core(快、离线、随手改了即时生效)
 #   - 单独 clone:    取自 GitHub pinned release($LUME_CORE_VERSION, 默认 v0.13.0)
 # 二进制体积 ~500KB, 且 lib 是 .lume 源码(解释器按路径读), 所以 bin/ 不入库、
@@ -36,12 +36,12 @@ default: dev
 #
 # 下面是"确保在场"(幂等): 已在场且能 check 就跳过, 缺失/不匹配才重新拉。
 vendor:
-	@bash scripts/vendor_lume_core.sh --check >/dev/null 2>&1 \
-		|| bash scripts/vendor_lume_core.sh
+	@bash scripts/vendor_lume.sh --check >/dev/null 2>&1 \
+		|| bash scripts/vendor_lume.sh
 
 # 强制刷新(本地 checkout 改了、或想钉到另一个 pinned release 时用):
 bootstrap:
-	@bash scripts/vendor_lume_core.sh
+	@bash scripts/vendor_lume.sh
 
 install:
 	@if [ ! -e node_modules ]; then ln -s ../lume/frontend/node_modules node_modules; fi
