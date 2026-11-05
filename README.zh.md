@@ -25,26 +25,29 @@
 
 **单独 clone 本仓即可跑**,不用再同级 clone 兄弟仓:
 
-- `lume-core` 的 `lib/*.lume`（解释器按路径 import 的源码）随仓 vendored 在
-  `vendor/lume-core/lib/`,`.gitignore` 放行它入库;
-- 二进制 `vendor/lume-core/bin/lume-core` 由 `make vendor` / `make bootstrap`
-  生成——本地有 `../lume-core` 时软链过去（快、离线、随手改即时生效）,
-  没有时从 GitHub pinned release 拉。二进制不入库（体积大、无法 review）,
-  首次 `make dev` 会自动补齐。
+- **二进制** `vendor/lume/bin/lume` —— framework 发行版(含 agent 框架 + RSI/量化
+  内建 + llm-router),由 `make vendor` / `make bootstrap` 调 `scripts/vendor_lume.sh`
+  填充:本地有 `../lume` 时**软链**过去(快、离线、随手改即时生效),没有时从
+  GitHub pinned release(`erishen/lume`,默认 `v0.12.2`)拉。二进制不入库
+  (`.gitignore` 挡 `vendor/lume/bin/`,体积大、无法 review),首次 `make dev` 自动补齐。
+- **共享库** `vendor/lume-core/lib/*.lume`(解释器按路径 import 的源码)随仓入库;
+  本地分支取 `../lume-core` 工作树,单独 clone 走 `erishen/lume-core` pinned
+  release(默认 `v0.12.1`,与二进制同代)。
 
-源码里的 import 已经写成相对仓内路径 `vendor/lume-core/lib/peer.lume`
-（不再是跨仓的 `../lume-core/lib/...`）,`Makefile` 的 `LUME` 默认也指向
-`vendor/lume-core/bin/lume-core`。所以 `make dev` / `make check` 在**只有这一个
-仓库**的情况下就能跑通。
+源码里的 import 已写成仓内相对路径 `vendor/lume-core/lib/peer.lume`(不再是跨仓
+的 `../lume-core/lib/...`),`Makefile` 的 `LUME` 默认也指向 `vendor/lume/bin/lume`。
+所以 `make dev` / `make check` 在**只有这一个仓库**的情况下就能跑通。
 
-**可选**:同级目录有 `../lume-core` 的开发环境（monorepo）会自动优先用它的
-软链,lib 仍以 pinned tag 为源（`LUME_CORE_TAG`,默认 `v0.13.0`）,不跟着工作树漂。
+> ⚠️ 二进制必须是 **framework**(`../lume/bin/lume`),**不是**语言核心
+> (`../lume-core/bin/lume-core`):业务内建(`rsi_cutler`、`any` 类型、agent 框架)
+> 只在 framework 里,拿语言核心 `--check` 会漏报。vendor 脚本已按此落位。
 
-Docker 一条命令（`make docker-up`）同样不依赖兄弟仓——二进制与 `lume-core/lib`
-都按版本从 GitHub release 取。
+各版本 pin 在 `vendor/.vendor-stamp`(bin 版本 + lib 来源)里可查;刷新用
+`make bootstrap`,钉到指定 release 用 `make bootstrap LUME_VERSION=... LUME_CORE_TAG=...`。
 
-各版本 pin 在 `.vendor-stamp`（bin 版本 + lib tag）里可查;刷新用
-`make bootstrap`,强制走 release 用 `make bootstrap LUME_CORE_VERSION=...`。
+Docker 一条命令(`make docker-up`)同样不依赖兄弟仓 —— 二进制(framework
+`v0.12.2` 静态包)与共享库(`lume-core` `v0.12.1`)都按版本从 GitHub release 取,
+lib 落点 `/app/vendor/lume-core/lib` 与本地 vendored 路径一致。
 
 ## 这个项目干什么
 
@@ -369,10 +372,11 @@ make docker-down    # 停掉
 2. **宿主端口不能当作节点间地址。** 宿主的 `127.0.0.1:10191` 在 node-a 里是
    它自己。所以 `probe.py` 第 4/5 个参数单独传「节点内部视角」的地址
    （`make docker-verify` 已带好 `node-b:18190 node-a:18190`）。
-3. **二进制必须来自源码构建，不能用 v0.11.0 release 包。** release 里没有
-   `ed25519_pubkey`，而 `lume-core/lib/identity.lume` 模块级会调用它 ——
-   容器起不来，报 `undefined variable 'ed25519_pubkey'`，重复重启。
-   `vendor/` 里放的是源码构建产物（含 TLS 预热修复），见 `vendor/.lume-build`。
+3. **二进制版本必须匹配新版 `lume-core/lib`。** 早期 release(≤v0.11)缺
+   `ed25519_pubkey`,而 `lume-core/lib/identity.lume` 模块级调用 —— 容器
+   起不来,报 `undefined variable 'ed25519_pubkey'`,反复重启。
+   `vendor/` 里放的是 v0.12.2 静态二进制(内置 TLS 预热修复),版本戳见
+   `vendor/.lume-version`;刷新用 `make bootstrap LUME_VERSION=...`。
 
 `lume-core/lib` 在镜像里放在 `/app/vendor/lume-core/lib`：源码写的是
 `vendor/lume-core/lib/peer.lume`（相对 `/app` 的 CWD 解析到此处）。这与本地
