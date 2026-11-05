@@ -106,6 +106,7 @@ export function AgentPanel(): React.ReactElement {
             {[...edges.values()].map((e) => (
               <div className="agent-edge" key={`${e.from}-${e.to}`}>
                 <span className="edge-line" />
+                <span className="mono hint">{e.to}</span>
                 <span className="tag">{e.n} 次</span>
                 {e.fail > 0 && (
                   <span className="tag" data-tone="bad">{e.fail} 失败</span>
