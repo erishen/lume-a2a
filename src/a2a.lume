@@ -247,7 +247,8 @@ export func card() {
   return {
     name: node_name(),
     description: "Lume A2A 演示节点: 展示 peer 之间如何发现(Agent Card)、" +
-                 "签名调用(message/send)、多跳转发与任务生命周期。" +
+                 "通过 A2A JSON-RPC 交换消息(message/send、任务生命周期), " +
+                 "以及通过项目自有的签名 Peer 通道(/peer/invoke)跨节点调用。" +
                  "只读能力(sector/customer/entity)不下探个股; task.delegate 把要动手的活派给执行工作台, 本节点不自己执行。",
     version: "1.0.0",
     protocolVersion: "1.0",
