@@ -677,3 +677,6 @@ returns 410** (not removed so it would 404); the assertion checks "it really is 
 Item 9/10/11 depend on self-made capabilities that were deleted during consolidation; the
 script treats them as **optional** — `[SKIP]` when absent, rather than recording a false
 failure, which would undermine the whole acceptance run's credibility.
+
+## Related Articles
+- [Lume A2A: Distributed Agent Collaboration](https://erishen.cn/lume_a2a-en/)
