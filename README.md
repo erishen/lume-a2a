@@ -368,7 +368,8 @@ through":
 cp .env.example .env && vi .env     # PEER_ROOT=...  PEER_NAME=lume-a2a
 
 # 2. Register this node in both registries (else 401: unknown peer)
-#    Edit lume-crm/.data/peers-identity.json and lume-scanner/.data/peers-identity.json
+#    Edit work/lume/lume-crm/.data/peers-identity.json and
+#    quant/lume-scanner/.data/peers-identity.json (scanner moved out of work/lume/; paths from repo root)
 #    "peers": [..., "lume-a2a"]
 #    The registry is read live; no need to restart the peer
 

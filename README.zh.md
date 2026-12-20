@@ -310,7 +310,8 @@ make fleet-verify      # 逐条断言: 在线 / 签名 / 真实字段 / 白名�
 cp .env.example .env && vi .env     # PEER_ROOT=...  PEER_NAME=lume-a2a
 
 # 2. 在两侧注册表登记本节点(不加会 401: unknown peer)
-#    编辑 lume-crm/.data/peers-identity.json 与 lume-scanner/.data/peers-identity.json
+#    编辑 work/lume/lume-crm/.data/peers-identity.json 与
+#    quant/lume-scanner/.data/peers-identity.json（scanner 已迁出 work/lume/；路径相对仓库根）
 #    "peers": [..., "lume-a2a"]
 #    注册表是实时读取的, 不需要重启对端
 
