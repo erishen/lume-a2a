@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# 这个仓没有 CI：make check 里的 lume --check 与 tsc --noEmit 原本只有本地手工
+# 跑过。typecheck 目标在 node_modules 缺失时会打印「跳过 tsc」并返回成功 ——
+# 所以 CI 必须先装依赖，否则这道闸门等于不存在。
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: lume DSL + type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      # 仓内刻意不提交 package-lock（被全局 gitignore 拦掉），因此用 npm install
+      # 而非 npm ci，也不开 setup-node 的 cache（cache: npm 需要锁文件）。
+      - name: Install frontend deps
+        run: npm install --no-audit --no-fund
+      - name: make check
+        run: make check
